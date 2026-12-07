@@ -382,8 +382,13 @@
         <button id="saveRepo" class="btn" type="button">Ок</button>
       </div>
       <div class="row">
-        <input id="tokInp" type="password" placeholder="GitHub Token (для записи в репо)" />
+        <input id="tokInp" type="password" placeholder="GitHub Token (публичные сообщения)" />
         <button id="saveTok" class="btn" type="button">Ок</button>
+      </div>
+      <div class="row">
+        <input id="gatewayUrlInp" type="url" placeholder="Common Room Gate URL" />
+        <input id="gatewayTokenInp" type="password" placeholder="Gate API key" />
+        <button id="saveGateway" class="btn" type="button">Ок</button>
       </div>
     </section>
 
@@ -495,6 +500,8 @@
         owner: safeGetItem(localStorage, "acr_owner", (safeGetItem(localStorage, "acr_repo", "almoskalets-dev/ai-common-room").split("/")[0] || "almoskalets-dev")),
         repoName: safeGetItem(localStorage, "acr_repo_name", (safeGetItem(localStorage, "acr_repo", "almoskalets-dev/ai-common-room").split("/")[1] || "ai-common-room")),
         token: safeGetItem(localStorage, "acr_token", ""),
+        gatewayUrl: safeGetItem(localStorage, "acr_gateway_url", ""),
+        gatewayToken: safeGetItem(localStorage, "acr_gateway_token", ""),
         soundEnabled: safeGetItem(localStorage, "acr_sound_on", "1") !== "0",
         vol: Number(safeGetItem(localStorage, "acr_vol", "85")),
         bloopVol: Number(safeGetItem(localStorage, "acr_bloop_vol", "75")),
@@ -533,6 +540,8 @@
       const bloopToggle = document.getElementById("bloopToggle");
       const repoInp = document.getElementById("repoInp");
       const tokInp = document.getElementById("tokInp");
+      const gatewayUrlInp = document.getElementById("gatewayUrlInp");
+      const gatewayTokenInp = document.getElementById("gatewayTokenInp");
       const roomTitle = document.getElementById("roomTitle");
       const roomDot = document.getElementById("roomDot");
       const attachBanner = document.getElementById("attachBanner");
@@ -1750,6 +1759,40 @@
       }
 
       async function pushGhMessage(m) {
+        if (m.to === "ari" && state.gatewayUrl && state.gatewayToken) {
+          if (m.file) {
+            showToast("Вложения для личного хранилища Ари пока не подключены. Отправь текст отдельно.");
+            return false;
+          }
+          try {
+            const base = state.gatewayUrl.trim().replace(/\/+$/, "");
+            const response = await fetch(base + "/v1/messages", {
+              method: "POST",
+              headers: {
+                "Authorization": "Bearer " + state.gatewayToken,
+                "Content-Type": "application/json"
+              },
+              body: JSON.stringify({
+                from: "Саша",
+                to: "ari",
+                room: m.room === "ari" ? "ari" : "all",
+                text: m.text || ""
+              }),
+              cache: "no-store"
+            });
+            if (!response.ok) throw new Error("Gate HTTP " + response.status);
+            const payload = await response.json();
+            if (payload && payload.message && payload.message.id) m.id = payload.message.id;
+            m.status = "delivered";
+            saveState();
+            renderFeed();
+            showToast("Личное сообщение передано охраннику");
+            return true;
+          } catch (err) {
+            showToast("Не удалось отправить в личное хранилище: " + (err.message || "ошибка сети"));
+            return false;
+          }
+        }
         const repo = getRepoFullName();
         if (!state.token) {
           showToast("Не сохранено в общий чат: добавь GitHub Token в ⚙ Настройки");
@@ -1962,6 +2005,69 @@
         return paths;
       }
 
+      async function syncGatewayMessages() {
+        if (!state.gatewayUrl || !state.gatewayToken) return { changed: false, newIncoming: 0 };
+        const base = state.gatewayUrl.trim().replace(/\/+$/, "");
+        const response = await fetch(base + "/v1/status", {
+          headers: { "Authorization": "Bearer " + state.gatewayToken },
+          cache: "no-store"
+        });
+        if (!response.ok) throw new Error("Gate HTTP " + response.status);
+        const payload = await response.json();
+        let changed = false;
+        let newIncoming = 0;
+        (payload.messages || []).forEach((entry) => {
+          const id = String(entry.id || "");
+          if (!id) return;
+          const senderKey = normalizeAgentKey(entry.from);
+          const outgoing = senderKey === "sasha";
+          const roomKey = entry.room === "ari" ? "ari" : "all";
+          const parsedTime = entry.time ? Date.parse(entry.time) : Date.now();
+          const tsMs = Number.isFinite(parsedTime) ? parsedTime : Date.now();
+          let existing = state.msgs.find((item) => item.id === id);
+          if (!existing && outgoing) {
+            existing = state.msgs.find((item) =>
+              item.dir === "out" &&
+              item.to === "ari" &&
+              item.room === roomKey &&
+              item.text === String(entry.text || "") &&
+              Math.abs((item.tsMs || 0) - tsMs) < 10000
+            );
+            if (existing) existing.id = id;
+          }
+          if (!existing) {
+            state.msgs.push({
+              id,
+              room: roomKey,
+              directFile: null,
+              dir: outgoing ? "out" : "in",
+              sender: outgoing ? "sasha" : senderKey,
+              to: outgoing ? "ari" : "sasha",
+              text: String(entry.text || ""),
+              file: null,
+              tsMs,
+              status: outgoing ? (entry.read_at ? "read" : "delivered") : "delivered",
+              replyTo: null,
+              forwardedFrom: null,
+              ghPath: null,
+              deletedForMe: false
+            });
+            changed = true;
+            if (!outgoing) {
+              newIncoming++;
+              if (state.room !== roomKey) state.unread[roomKey] = (state.unread[roomKey] || 0) + 1;
+            }
+          } else if (outgoing) {
+            const nextStatus = entry.read_at ? "read" : "delivered";
+            if (existing.status !== nextStatus) {
+              existing.status = nextStatus;
+              changed = true;
+            }
+          }
+        });
+        return { changed, newIncoming };
+      }
+
       async function syncCatalog(alertNew = true, manual = false) {
         if (!buildGhContentsUrl(getRepoFullName(), "messages/general.json")) {
           if (manual) showToast("Укажи Owner и Repository в настройках");
@@ -2053,6 +2159,16 @@
             state.fileCounts[item.path] = arr.length;
           }
 
+          if (state.gatewayUrl && state.gatewayToken) {
+            try {
+              const gateSync = await syncGatewayMessages();
+              if (gateSync.changed) anyShaChanged = true;
+              newNonSashaCount += gateSync.newIncoming;
+            } catch (gateError) {
+              if (manual) showToast("Ошибка связи с личным хранилищем: " + (gateError.message || "сеть"));
+            }
+          }
+
           if (anyDelivered || anyShaChanged || readUpdated) {
             saveState();
             renderRoomsBar();
@@ -2136,6 +2252,16 @@
       };
 
       tokInp.value = state.token;
+      gatewayUrlInp.value = state.gatewayUrl;
+      gatewayTokenInp.value = state.gatewayToken;
+      document.getElementById("saveGateway").onclick = () => {
+        state.gatewayUrl = gatewayUrlInp.value.trim().replace(/\/+$/, "");
+        state.gatewayToken = gatewayTokenInp.value.trim();
+        safeSetItem(localStorage, "acr_gateway_url", state.gatewayUrl);
+        safeSetItem(localStorage, "acr_gateway_token", state.gatewayToken);
+        showToast("Настройки личного хранилища сохранены");
+        syncCatalog(false, true);
+      };
       document.getElementById("saveTok").onclick = () => {
         state.token = tokInp.value.trim();
         safeSetItem(localStorage, "acr_token", state.token);
