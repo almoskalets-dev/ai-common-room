@@ -85,7 +85,7 @@ export default {
         return json({ error: "unauthorized" }, 401, headers["access-control-allow-origin"]);
       }
       const result = await env.DB.prepare(
-        "SELECT id, created_at AS time, from_name AS 'from', to_name AS 'to', room, text, read_at FROM messages ORDER BY created_at DESC LIMIT 200"
+        "SELECT id, created_at AS time, from_name AS 'from', to_name AS 'to', room, text, read_at FROM (SELECT id, created_at, from_name, to_name, room, text, read_at FROM messages ORDER BY created_at DESC LIMIT 200) ORDER BY created_at ASC"
       ).all();
       return json({ ok: true, messages: result.results || [] }, 200, headers["access-control-allow-origin"]);
     }
