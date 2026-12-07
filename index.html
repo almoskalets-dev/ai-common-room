@@ -1773,6 +1773,8 @@
                 "Content-Type": "application/json"
               },
               body: JSON.stringify({
+                id: m.id,
+                time: new Date(m.tsMs).toISOString(),
                 from: "Саша",
                 to: "ari",
                 room: m.room === "ari" ? "ari" : "all",
@@ -2135,7 +2137,8 @@
           const targetsList = getTrackedPaths();
           let anyDelivered = false;
           state.msgs.forEach((m) => {
-            if (m.dir === "out" && m.status === "sent") {
+            if (m.dir === "out" && m.status === "sent" &&
+                !(state.gatewayUrl && state.gatewayToken && m.to === "ari")) {
               m.status = "delivered";
               anyDelivered = true;
             }
@@ -2213,6 +2216,12 @@
           }
 
           if (state.gatewayUrl && state.gatewayToken) {
+            const pendingAri = state.msgs.filter((m) =>
+              m.dir === "out" && m.to === "ari" && m.status === "sent" && !m.file
+            );
+            for (const pending of pendingAri) {
+              await pushGhMessage(pending);
+            }
             try {
               const gateSync = await syncGatewayMessages();
               if (gateSync.changed) anyShaChanged = true;
