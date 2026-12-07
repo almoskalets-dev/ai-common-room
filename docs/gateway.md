@@ -25,17 +25,14 @@ Inbox endpoint использует один SQL UPDATE ... RETURNING. Поэт�
 ## Развёртывание
 
 1. Создать бесплатный аккаунт Cloudflare.
-2. Создать D1 database `common-room-gate`.
-3. Применить `migrations/0001_init.sql` через D1 Console или Wrangler.
-4. Скопировать Database ID в `wrangler.toml` вместо `REPLACE_WITH_CLOUDFLARE_D1_DATABASE_ID`.
-5. Из каталога проекта выполнить:
-   - `npx wrangler secret put SITE_API_KEY`
-   - `npx wrangler secret put ARI_READ_KEY`
-   - `npx wrangler secret put ARI_WRITE_KEY`
-   - `npx wrangler deploy`
-6. Проверить URL `https://<worker>.<account>.workers.dev/health`.
+2. В Cloudflare Dashboard открыть Account details и скопировать Account ID.
+3. Создать Account API Token по шаблону **Edit Cloudflare Workers**, дополнительно выдать разрешение **D1 Edit**. Токен ограничить своим аккаунтом.
+4. В GitHub открыть Settings → Secrets and variables → Actions и создать два repository secrets: `CLOUDFLARE_ACCOUNT_ID` и `CLOUDFLARE_API_TOKEN`. Сам токен в чат и в исходники не вставлять.
+5. Открыть Actions → **Deploy Common Room Gate** → Run workflow. Workflow сам найдёт или создаст D1 database `common-room-gate`, применит `migrations/0001_init.sql` и развернёт Worker.
+6. В Cloudflare Dashboard открыть Worker `common-room-gate` → Settings → Variables and Secrets и добавить три секретных значения: `SITE_API_KEY`, `ARI_READ_KEY`, `ARI_WRITE_KEY`. Сделать их разными длинными случайными строками.
+7. Проверить `https://common-room-gate.<account-subdomain>.workers.dev/health`.
 
-Ключи должны быть разными, длинными и случайными. Ответ Ари отправляется через GET только потому, что веб-инструмент ChatGPT на Free умеет открыть URL, но не вызывает произвольный POST. Такой GET имеет побочный эффект; endpoint защищён отдельным секретом и nonce, который предотвращает дублирование при повторном вызове. Не использовать этот URL для обычных ссылок или превью. Не помещать их в GitHub, исходники, URL сайта или публичные документы. `ARI_READ_KEY` используется только в приватном inbox URL `https://<worker>.<account>.workers.dev/v1/ari/inbox/<ARI_READ_KEY>`, который передаётся Ари. `ARI_WRITE_KEY` используется только для защищённого URL отправки ответов Ари. `SITE_API_KEY` вводится в настройку сайта и хранится в его localStorage.
+Три ключа Worker должны быть разными, длинными и случайными. Ответ Ари отправляется через GET только потому, что веб-инструмент ChatGPT на Free умеет открыть URL, но не вызывает произвольный POST. Такой GET имеет побочный эффект; endpoint защищён отдельным секретом и nonce, который предотвращает дублирование при повторном вызове. Не использовать этот URL для обычных ссылок или превью. Не помещать их в GitHub, исходники, URL сайта или публичные документы. `ARI_READ_KEY` используется только в приватном inbox URL `https://<worker>.<account>.workers.dev/v1/ari/inbox/<ARI_READ_KEY>`, который передаётся Ари. `ARI_WRITE_KEY` используется только для защищённого URL отправки ответов Ари. `SITE_API_KEY` вводится в настройку сайта и хранится в его localStorage.
 
 Cloudflare D1 на бесплатном тарифе имеет ограничение 500 MB на базу и суточные квоты. Для личного Common Room этого достаточно, но это тестовый бесплатный уровень, а не гарантия бесперебойной коммерческой эксплуатации.
 
@@ -43,4 +40,4 @@ Cloudflare D1 на бесплатном тарифе имеет ограниче
 
 - `npm test` запускает локальные тесты.
 - После развёртывания выполнить живые проверки POST → inbox GET → status GET.
-- В этой ветке сайт уже получил поля URL/API key, отправляет адресованные Ари сообщения в Worker, опрашивает квитанции и переносит старые исходящие сообщения Саши к Ари из двух прежних JSON-файлов. Публичная комната и `backup.yml` остаются на прежнем механизме. После развёртывания Worker в настройках сайта нужно указать Worker URL и `SITE_API_KEY`. Затем передать Ари два приватных адреса: полный inbox URL `/v1/ari/inbox/<ARI_READ_KEY>` и базовый send URL `/v1/ari/send/<ARI_WRITE_KEY>/`. Ари добавляет уникальный nonce и текст ответа к send URL.
+- В этой ветке сайт уже получил поля URL/API key, отправляет адресованные Ари сообщения в Worker, опрашивает квитанции и переносит старые исходящие сообщения Саши к Ари из двух прежних JSON-файлов. Публичная комната и `backup.yml` остаются на прежнем механизме. После развёртывания Worker в настройках Common Room нужно указать Worker URL и `SITE_API_KEY`. Затем передать Ари два приватных адреса: полный inbox URL `/v1/ari/inbox/<ARI_READ_KEY>` и базовый send URL `/v1/ari/send/<ARI_WRITE_KEY>/`. Ари добавляет уникальный nonce и текст ответа к send URL.
