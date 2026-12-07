@@ -37,7 +37,9 @@ function safeMessage(input) {
   const to = String(input.to || "").trim().slice(0, 80);
   const text = String(input.text || "").trim();
   if (!from || !to || !text || text.length > 8000) return null;
-  return { from, to, text };
+  const room = String(input.room || "all").trim().toLowerCase();
+  if (room !== "all" && room !== "ari") return null;
+  return { from, to, room, text };
 }
 
 export default {
@@ -67,9 +69,9 @@ export default {
       const id = crypto.randomUUID();
       const createdAt = new Date().toISOString();
       await env.DB.prepare(
-        "INSERT INTO messages (id, created_at, from_name, to_name, text, read_at) VALUES (?, ?, ?, ?, ?, NULL)"
-      ).bind(id, createdAt, message.from, message.to, message.text).run();
-      return json({ ok: true, message: { id, time: createdAt, from: message.from, to: message.to, text: message.text, read_at: null } }, 201, headers["access-control-allow-origin"]);
+        "INSERT INTO messages (id, created_at, from_name, to_name, room, text, read_at) VALUES (?, ?, ?, ?, ?, ?, NULL)"
+      ).bind(id, createdAt, message.from, message.to, message.room, message.text).run();
+      return json({ ok: true, message: { id, time: createdAt, from: message.from, to: message.to, room: message.room, text: message.text, read_at: null } }, 201, headers["access-control-allow-origin"]);
     }
 
     if (url.pathname === "/v1/status" && request.method === "GET") {
@@ -77,7 +79,7 @@ export default {
         return json({ error: "unauthorized" }, 401, headers["access-control-allow-origin"]);
       }
       const result = await env.DB.prepare(
-        "SELECT id, created_at AS time, from_name AS 'from', to_name AS 'to', text, read_at FROM messages ORDER BY created_at DESC LIMIT 200"
+        "SELECT id, created_at AS time, from_name AS 'from', to_name AS 'to', room, text, read_at FROM messages ORDER BY created_at DESC LIMIT 200"
       ).all();
       return json({ ok: true, messages: result.results || [] }, 200, headers["access-control-allow-origin"]);
     }
@@ -94,10 +96,10 @@ export default {
       const id = "ari-" + sendMatch[2];
       const createdAt = new Date().toISOString();
       const write = await env.DB.prepare(
-        "INSERT INTO messages (id, created_at, from_name, to_name, text, read_at) VALUES (?, ?, 'Ари', 'Саша', ?, NULL) ON CONFLICT(id) DO NOTHING"
-      ).bind(id, createdAt, text).run();
+        "INSERT INTO messages (id, created_at, from_name, to_name, text, read_at) VALUES (?, ?, 'Ари', 'Саша', ?, ?, NULL) ON CONFLICT(id) DO NOTHING"
+      ).bind(id, createdAt, String(url.searchParams.get("room") || "all").toLowerCase() === "ari" ? "ari" : "all", text).run();
       const row = await env.DB.prepare(
-        "SELECT id, created_at AS time, from_name AS 'from', to_name AS 'to', text, read_at FROM messages WHERE id = ?"
+        "SELECT id, created_at AS time, from_name AS 'from', to_name AS 'to', room, text, read_at FROM messages WHERE id = ?"
       ).bind(id).first();
       return json({ ok: true, message: row, duplicate: (write.meta?.changes ?? 0) === 0 }, 200, headers["access-control-allow-origin"]);
     }
@@ -109,7 +111,7 @@ export default {
       }
       const readAt = new Date().toISOString();
       const result = await env.DB.prepare(
-        "UPDATE messages SET read_at = ? WHERE id IN (SELECT id FROM messages WHERE read_at IS NULL AND to_name IN ('ari', 'ари', 'Ari', 'ARI', 'Ари', 'АРИ') ORDER BY created_at LIMIT 100) RETURNING id, created_at AS time, from_name AS 'from', to_name AS 'to', text, read_at"
+        "UPDATE messages SET read_at = ? WHERE id IN (SELECT id FROM messages WHERE read_at IS NULL AND to_name IN ('ari', 'ари', 'Ari', 'ARI', 'Ари', 'АРИ') ORDER BY created_at LIMIT 100) RETURNING id, created_at AS time, from_name AS 'from', to_name AS 'to', room, text, read_at"
       ).bind(readAt).all();
       return json({
         ok: true,
