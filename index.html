@@ -2068,7 +2068,7 @@
           showToast("Для переноса старых сообщений сначала сохрани GitHub Token");
           return;
         }
-        const base = state.gatewayUrl.trim().replace(/\\/+$/, "");
+        const base = state.gatewayUrl.trim().replace(/\/+$/, "");
         const headers = { Authorization: "Bearer " + state.token };
         const sources = [
           { path: "messages/general.json", room: "all" },
@@ -2305,7 +2305,7 @@
       gatewayUrlInp.value = state.gatewayUrl;
       gatewayTokenInp.value = state.gatewayToken;
       document.getElementById("saveGateway").onclick = async () => {
-        state.gatewayUrl = gatewayUrlInp.value.trim().replace(/\\/+$/, "");
+        state.gatewayUrl = gatewayUrlInp.value.trim().replace(/\/+$/, "");
         state.gatewayToken = gatewayTokenInp.value.trim();
         safeSetItem(localStorage, "acr_gateway_url", state.gatewayUrl);
         safeSetItem(localStorage, "acr_gateway_token", state.gatewayToken);
