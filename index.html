@@ -1308,11 +1308,11 @@
         if (m.status === "read") {
           sp.classList.add("read");
           sp.textContent = "✓✓";
-          sp.title = "Ответ получен";
+          sp.title = "Прочитано";
         } else if (m.status === "delivered") {
           sp.classList.add("delivered");
           sp.textContent = "✓✓";
-          sp.title = "Записано в репозиторий";
+          sp.title = "Доставлено в хранилище";
         } else {
           sp.classList.add("sent");
           sp.textContent = "✓";
@@ -1983,16 +1983,9 @@
         };
       }
 
-      function markOutgoingAsRead(roomKey, senderKey, tsMs) {
-        let changed = false;
-        state.msgs.forEach((m) => {
-          if (m.dir !== "out" || m.status === "read" || m.deletedForMe) return;
-          if (m.room === roomKey && (m.to === senderKey || m.to === "all" || m.room === senderKey) && m.tsMs <= tsMs + 5000) {
-            m.status = "read";
-            changed = true;
-          }
-        });
-        return changed;
+      function markOutgoingAsRead() {
+        // A reply is not a read receipt. Only the gateway's read_at timestamp may turn ticks blue.
+        return false;
       }
 
       function getTrackedPaths() {
