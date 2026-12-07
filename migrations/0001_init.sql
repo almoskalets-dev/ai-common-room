@@ -3,6 +3,7 @@ CREATE TABLE IF NOT EXISTS messages (
   created_at TEXT NOT NULL,
   from_name TEXT NOT NULL,
   to_name TEXT NOT NULL,
+  room TEXT NOT NULL DEFAULT 'all',
   text TEXT NOT NULL,
   read_at TEXT
 );
