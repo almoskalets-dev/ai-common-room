@@ -66,12 +66,18 @@ export default {
       try { input = await request.json(); } catch { return json({ error: "invalid_json" }, 400, headers["access-control-allow-origin"]); }
       const message = safeMessage(input);
       if (!message) return json({ error: "invalid_message", limits: { text: 8000 } }, 400, headers["access-control-allow-origin"]);
-      const id = crypto.randomUUID();
-      const createdAt = new Date().toISOString();
-      await env.DB.prepare(
-        "INSERT INTO messages (id, created_at, from_name, to_name, room, text, read_at) VALUES (?, ?, ?, ?, ?, ?, NULL)"
+      const requestedId = String(input.id || "").trim();
+      const id = /^[A-Za-z0-9_-]{1,120}$/.test(requestedId) ? requestedId : crypto.randomUUID();
+      const parsedTime = input.time ? Date.parse(input.time) : NaN;
+      const createdAt = Number.isFinite(parsedTime) ? new Date(parsedTime).toISOString() : new Date().toISOString();
+      const write = await env.DB.prepare(
+        "INSERT INTO messages (id, created_at, from_name, to_name, room, text, read_at) VALUES (?, ?, ?, ?, ?, ?, NULL) ON CONFLICT(id) DO NOTHING"
       ).bind(id, createdAt, message.from, message.to, message.room, message.text).run();
-      return json({ ok: true, message: { id, time: createdAt, from: message.from, to: message.to, room: message.room, text: message.text, read_at: null } }, 201, headers["access-control-allow-origin"]);
+      return json({
+        ok: true,
+        duplicate: (write.meta?.changes ?? 0) === 0,
+        message: { id, time: createdAt, from: message.from, to: message.to, room: message.room, text: message.text, read_at: null }
+      }, 201, headers["access-control-allow-origin"]);
     }
 
     if (url.pathname === "/v1/status" && request.method === "GET") {
