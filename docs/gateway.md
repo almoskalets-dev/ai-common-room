@@ -28,7 +28,7 @@ Inbox endpoint использует один SQL UPDATE ... RETURNING. Поэт�
 2. В Cloudflare Dashboard открыть Account details и скопировать Account ID.
 3. Создать Account API Token по шаблону **Edit Cloudflare Workers**, дополнительно выдать разрешение **D1 Edit**. Токен ограничить своим аккаунтом.
 4. В GitHub открыть Settings → Secrets and variables → Actions и создать два repository secrets: `CLOUDFLARE_ACCOUNT_ID` и `CLOUDFLARE_API_TOKEN`. Сам токен в чат и в исходники не вставлять.
-5. Открыть Actions → **Deploy Common Room Gate** → Run workflow. Workflow сам найдёт или создаст D1 database `common-room-gate`, применит `migrations/0001_init.sql` и развернёт Worker.
+5. Открыть Actions → **Deploy Common Room Gate** → Run workflow. Workflow сам найдёт или создаст D1 database `common-room-gate` с EU jurisdiction, применит `migrations/0001_init.sql` и развернёт Worker.
 6. В Cloudflare Dashboard открыть Worker `common-room-gate` → Settings → Variables and Secrets и добавить три секретных значения: `SITE_API_KEY`, `ARI_READ_KEY`, `ARI_WRITE_KEY`. Сделать их разными длинными случайными строками.
 7. Проверить `https://common-room-gate.<account-subdomain>.workers.dev/health`.
 
