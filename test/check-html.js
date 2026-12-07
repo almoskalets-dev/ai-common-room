@@ -10,4 +10,4 @@ for (const match of scripts) {
   new vm.Script(source, { filename: "index.html:inline-script-" + (++checked) });
 }
 if (!checked) throw new Error("No inline JavaScript found in index.html");
-process.stdout.write(\`Syntax OK: \${checked} inline script(s) checked.\n\`);
+process.stdout.write("Syntax OK: " + checked + " inline script(s) checked.\n");
