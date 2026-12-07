@@ -1750,7 +1750,16 @@
       }
 
       async function pushGhMessage(m) {
-        if (!state.token || !buildGhContentsUrl(getRepoFullName(), "messages/general.json")) return;
+        const repo = getRepoFullName();
+        if (!state.token) {
+          showToast("Не сохранено в общий чат: добавь GitHub Token в ⚙ Настройки");
+          return false;
+        }
+        if (!buildGhContentsUrl(repo, "messages/general.json")) {
+          showToast("Не сохранено: проверь Owner и Repository в настройках");
+          return false;
+        }
+
         const headers = {
           Authorization: "Bearer " + state.token,
           "Content-Type": "application/json"
@@ -1763,7 +1772,7 @@
             const stamp = new Date(m.tsMs).toISOString().replace(/[:.]/g, "-");
             const safeName = sanitizeFileName(m.file.name);
             const filePath = "messages/attachments/" + stamp + "_" + safeName;
-            const fUrl = buildGhContentsUrl(getRepoFullName(), filePath);
+            const fUrl = buildGhContentsUrl(repo, filePath);
             if (fUrl) {
               try {
                 const fRes = await fetch(fUrl, {
@@ -1779,8 +1788,12 @@
                   attachmentGhPath = (fData && fData.content && fData.content.path) || filePath;
                   m.file.ghPath = attachmentGhPath;
                   m.file.downloadUrl = (fData && fData.content && fData.content.download_url) || null;
+                } else {
+                  showToast("Текст отправлю, но вложение не загрузилось (GitHub " + fRes.status + ")");
                 }
-              } catch (_) {}
+              } catch (_) {
+                showToast("Текст отправлю, но вложение не загрузилось: нет связи с GitHub");
+              }
             }
           }
         }
@@ -1788,8 +1801,11 @@
         const targetJsonPath = m.room === "all"
           ? "messages/general.json"
           : "messages/direct/sasha_" + m.room + ".json";
-        const targetUrl = buildGhContentsUrl(getRepoFullName(), targetJsonPath);
-        if (!targetUrl) return;
+        const targetUrl = buildGhContentsUrl(repo, targetJsonPath);
+        if (!targetUrl) {
+          showToast("Не сохранено: неверный адрес хранилища");
+          return false;
+        }
 
         for (let attempt = 0; attempt < 3; attempt++) {
           try {
@@ -1823,22 +1839,37 @@
               body: JSON.stringify(body)
             });
 
-            if (putRes.status === 409) continue;
-            if (putRes.ok) {
-              const putData = await putRes.json();
-              if (putData && putData.content && putData.content.sha) {
-                state.fileShas[targetJsonPath] = putData.content.sha;
-              }
-              m.ghPath = targetJsonPath;
-              if (m.status === "sent") m.status = "delivered";
-              saveState();
-              renderFeed();
+            if (putRes.status === 409) {
+              if (attempt < 2) continue;
+              showToast("Не сохранено: конфликт версии файла GitHub (409). Повтори отправку.");
+              return false;
             }
-            break;
-          } catch (_) {
-            break;
+            if (!putRes.ok) {
+              const reason = putRes.status === 401 ? "токен неверный или истёк (401)"
+                : putRes.status === 403 ? "у токена нет права Contents: write (403)"
+                : putRes.status === 404 ? "репозиторий или файл не найден (404)"
+                : "GitHub вернул ошибку " + putRes.status;
+              showToast("Не сохранено в общий чат: " + reason);
+              return false;
+            }
+
+            const putData = await putRes.json();
+            if (putData && putData.content && putData.content.sha) {
+              state.fileShas[targetJsonPath] = putData.content.sha;
+            }
+            m.ghPath = targetJsonPath;
+            if (m.status === "sent") m.status = "delivered";
+            saveState();
+            renderFeed();
+            showToast("Сообщение сохранено в GitHub");
+            return true;
+          } catch (err) {
+            const detail = err && err.message ? err.message : "ошибка сети";
+            showToast("Не сохранено в GitHub: " + detail);
+            return false;
           }
         }
+        return false;
       }
 
       function dispatchMessage(rawText, opts = {}) {
