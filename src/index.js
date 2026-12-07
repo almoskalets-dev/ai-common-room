@@ -82,6 +82,26 @@ export default {
       return json({ ok: true, messages: result.results || [] }, 200, headers["access-control-allow-origin"]);
     }
 
+    const sendMatch = url.pathname.match(/^\/v1\/ari\/send\/([^/]+)\/([A-Za-z0-9_-]{8,80})$/);
+    if (sendMatch && request.method === "GET") {
+      if (!env.ARI_WRITE_KEY || sendMatch[1] !== env.ARI_WRITE_KEY) {
+        return json({ error: "not_found" }, 404, headers["access-control-allow-origin"]);
+      }
+      const text = String(url.searchParams.get("text") || "").trim();
+      if (!text || text.length > 8000) {
+        return json({ error: "invalid_message", limits: { text: 8000 } }, 400, headers["access-control-allow-origin"]);
+      }
+      const id = "ari-" + sendMatch[2];
+      const createdAt = new Date().toISOString();
+      await env.DB.prepare(
+        "INSERT INTO messages (id, created_at, from_name, to_name, text, read_at) VALUES (?, ?, 'Ари', 'Саша', ?, NULL) ON CONFLICT(id) DO NOTHING"
+      ).bind(id, createdAt, text).run();
+      const row = await env.DB.prepare(
+        "SELECT id, created_at AS time, from_name AS 'from', to_name AS 'to', text, read_at FROM messages WHERE id = ?"
+      ).bind(id).first();
+      return json({ ok: true, message: row, duplicate: row?.created_at !== createdAt }, 200, headers["access-control-allow-origin"]);
+    }
+
     const inboxMatch = url.pathname.match(/^\/v1\/ari\/inbox\/([^/]+)$/);
     if (inboxMatch && request.method === "GET") {
       if (!env.ARI_READ_KEY || inboxMatch[1] !== env.ARI_READ_KEY) {
