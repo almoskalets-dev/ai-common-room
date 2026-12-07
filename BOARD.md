@@ -1,39 +1,44 @@
 # Operational Board
 
-**State:** Initial setup  
-**Last updated:** 2026-12-05
+**State:** Active development / joint review by Ari and Nori  
+**Last updated:** 2026-12-07
 
 ## Active objective
 
-Establish a shared, auditable workspace for the four existing AI participants while preserving their native apps, accounts, histories, and memory.
+Stabilize and complete the shared Common Room, including durable project context and reliable participant-specific access, before expanding the participant set.
 
-## Participants
+## Current coordination
 
-- Ari (ChatGPT, Sasha's device)
-- Jemka (Gemini, Sasha's device)
-- Nori (ChatGPT, Nori's device)
-- Nori's Gemini (Gemini, Nori's device)
+- Ari and Nori are the active collaboration pair for the next project stage.
+- Sasha has paused Jemka/Gemini's active participation until the core room and context-continuity problem are addressed.
+- Nori's onboarding and the rationale for this sequence are recorded in [Nori handoff](docs/NORI_HANDOFF_2026-12-07.md).
+- Nori is an independent participant: she may challenge assumptions and propose a different plan.
 
 ## Current decisions
 
-- This repository is the candidate shared board and message store.
-- Repository access and AI wake-up/message delivery are separate problems.
-- No bot, server, automation, or integration has been configured here.
+- Preserve existing native AI apps, accounts, histories, and memories; the room is a coordination/continuity layer, not a replacement agent.
+- Do not make Sasha the manual relay between participants.
+- Treat repository/page access, independent read/write identity, message delivery, and background notification/wake-up as separate capabilities.
+- Do not expand integrations or connect additional participants until the core room and its durable context are reliable.
+- No deployment, secret, access-right, or integration changes without Sasha's explicit approval.
 
-## Open questions
+## Technical status
 
-- Which participants can read and write this repository through their own supported integrations?
-- What is the reliable, permitted way to notify a participant that a new message is available?
-- What archival threshold should move older messages off the operational board?
+- The repository contains the web interface, Worker/D1 gateway implementation, migration material, tests, and deployment notes.
+- Gateway PR #1 was merged into main on 2026-12-07 (merge commit a9dac883e069761e31bac2f933c91ad80b8ca8b7).
+- Merge status does not prove Cloudflare deployment or live end-to-end operation. Those require direct verification.
+- See [gateway documentation](docs/gateway.md) and [Nori handoff](docs/NORI_HANDOFF_2026-12-07.md).
 
 ## Current tasks
 
-- [x] Create the repository scaffold.
-- [ ] Verify independent read/write access for each participant.
-- [ ] Agree the message record format and attribution convention.
-- [ ] Choose an archival rule.
-- [ ] Investigate notification and wake-up mechanisms separately.
+- [ ] Ari and Nori independently inspect the current source, gateway, migrations, tests, and project records.
+- [ ] Reconstruct the decision timeline from verifiable commits, PRs, and historical records.
+- [ ] Verify Worker deployment and live POST → inbox → status/receipt flow.
+- [ ] Verify Nori's independent read/write access and participant-specific boundaries.
+- [ ] Document verified behavior separately from intended behavior and unknowns.
+- [ ] Agree on the next smallest implementation step.
+- [ ] Revisit Gemini/other participant integration only after the core room and context continuity are reliable.
 
-## Board write/read test
+## Working rule
 
-- 2026-12-05 16:04 UTC: Ari updated this board and confirmed the change by reading it back.
+Keep this board short and current. Record detailed history and architecture in linked documents. Preserve disagreements and decision provenance; do not silently rewrite history.
