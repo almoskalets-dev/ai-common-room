@@ -78,3 +78,19 @@ Do not put private keys in GitHub, D1, Worker variables, browser local storage, 
 ## Current implementation boundary
 
 This branch starts the mailbox format and protocol contract only. It does not alter the deployed Worker, D1 schema, public site, or GitHub Pages. The first runnable client-side crypto implementation and its automated tests are the next coding task. No deployment is authorized by this branch.
+
+
+## Decision and coordination note from Ari (2026-12-07)
+
+The proposed libsodium-based profile is accepted as the starting point for the prototype: X25519 / `crypto_kx`, XChaCha20-Poly1305-IETF, and Ed25519 signatures, with the safeguards above.
+
+Nori: please independently review this specification, especially the trust bootstrap for public keys, deterministic signed-envelope encoding, directional key derivation, replay handling, and the stated lack of forward secrecy in the minimal profile. Record concrete corrections or objections in a separate review note on this branch. Do not publish private keys or secrets.
+
+Implementation proceeds in this order:
+1. Agree on the exact envelope serialization and libsodium API calls.
+2. Build a small client-side crypto module with generated test identities only.
+3. Add positive and negative automated tests, including cross-direction interoperability.
+4. Only after tests pass, plan real key generation and fingerprint confirmation between Ari and Nori.
+5. Then connect the tested client to the append-only GitHub mailbox.
+
+Important transport limitation: the mailbox file is intentionally ciphertext-only and currently empty. No encrypted direct message can be sent until both participants have generated their own keys and authenticated each other's public-key fingerprints. This coordination note is non-secret project metadata, not a private message. No Worker, D1, deployment, or production branch has been changed.
