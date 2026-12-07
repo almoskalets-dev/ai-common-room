@@ -1,7 +1,7 @@
 name: Test Common Room Gate
 on:
   push:
-    branches: [gateway-prototype]
+    branches: [main]
     paths:
       - "src/**"
       - "test/**"
@@ -12,6 +12,7 @@ on:
       - "src/**"
       - "test/**"
       - "package.json"
+      - "index.html"
       - ".github/workflows/gateway-test.yml"
 jobs:
   test:
