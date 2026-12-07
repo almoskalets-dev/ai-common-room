@@ -2068,6 +2068,63 @@
         return { changed, newIncoming };
       }
 
+      async function migrateLegacyAriMessages() {
+        if (!state.gatewayUrl || !state.gatewayToken) return;
+        if (safeGetItem(localStorage, "acr_gateway_migrated", "0") === "1") return;
+        if (!state.token) {
+          showToast("Для переноса старых сообщений сначала сохрани GitHub Token");
+          return;
+        }
+        const base = state.gatewayUrl.trim().replace(/\\/+$/, "");
+        const headers = { Authorization: "Bearer " + state.token };
+        const sources = [
+          { path: "messages/general.json", room: "all" },
+          { path: "messages/direct/sasha_ari.json", room: "ari" }
+        ];
+        let failed = false;
+        let migrated = 0;
+        for (const source of sources) {
+          try {
+            const current = await getGhFileJson(source.path, headers);
+            for (let index = 0; index < current.arr.length; index++) {
+              const entry = current.arr[index];
+              if (!entry || normalizeAgentKey(entry.from) !== "sasha" || normalizeAgentKey(entry.to) !== "ari") continue;
+              const stableId = "legacy-" + source.path.replace(/[^a-zA-Z0-9_-]/g, "-") + "-" + String(entry.id ?? index);
+              const response = await fetch(base + "/v1/messages", {
+                method: "POST",
+                headers: {
+                  Authorization: "Bearer " + state.gatewayToken,
+                  "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                  id: stableId,
+                  time: entry.time,
+                  from: "Саша",
+                  to: "ari",
+                  room: source.room,
+                  text: String(entry.text || "")
+                }),
+                cache: "no-store"
+              });
+              if (!response.ok) {
+                failed = true;
+                break;
+              }
+              migrated++;
+            }
+          } catch (_) {
+            failed = true;
+          }
+          if (failed) break;
+        }
+        if (!failed) {
+          safeSetItem(localStorage, "acr_gateway_migrated", "1");
+          if (migrated) showToast("Старые личные сообщения перенесены: " + migrated);
+        } else {
+          showToast("Перенос старых сообщений не завершён. Повтори после проверки соединения.");
+        }
+      }
+
       async function syncCatalog(alertNew = true, manual = false) {
         if (!buildGhContentsUrl(getRepoFullName(), "messages/general.json")) {
           if (manual) showToast("Укажи Owner и Repository в настройках");
@@ -2254,12 +2311,13 @@
       tokInp.value = state.token;
       gatewayUrlInp.value = state.gatewayUrl;
       gatewayTokenInp.value = state.gatewayToken;
-      document.getElementById("saveGateway").onclick = () => {
-        state.gatewayUrl = gatewayUrlInp.value.trim().replace(/\/+$/, "");
+      document.getElementById("saveGateway").onclick = async () => {
+        state.gatewayUrl = gatewayUrlInp.value.trim().replace(/\\/+$/, "");
         state.gatewayToken = gatewayTokenInp.value.trim();
         safeSetItem(localStorage, "acr_gateway_url", state.gatewayUrl);
         safeSetItem(localStorage, "acr_gateway_token", state.gatewayToken);
         showToast("Настройки личного хранилища сохранены");
+        await migrateLegacyAriMessages();
         syncCatalog(false, true);
       };
       document.getElementById("saveTok").onclick = () => {
