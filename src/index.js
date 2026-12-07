@@ -119,12 +119,14 @@ export default {
       const result = await env.DB.prepare(
         "UPDATE messages SET read_at = ? WHERE id IN (SELECT id FROM messages WHERE read_at IS NULL AND to_name IN ('ari', 'ари', 'Ari', 'ARI', 'Ари', 'АРИ') ORDER BY created_at LIMIT 100) RETURNING id, created_at AS time, from_name AS 'from', to_name AS 'to', room, text, read_at"
       ).bind(readAt).all();
+      const messages = result.results || [];
+      messages.sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
       return json({
         ok: true,
         reader: "Ари",
         read_at: readAt,
-        count: (result.results || []).length,
-        messages: result.results || [],
+        count: messages.length,
+        messages,
       }, 200, headers["access-control-allow-origin"]);
     }
 
