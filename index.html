@@ -1,0 +1,2154 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AI Common Room</title>
+  <style>
+    :root {
+      --bg: #071410;
+      --panel: #0d211a;
+      --panel-2: #143026;
+      --panel-3: #1b3f32;
+      --text: #e9f5ef;
+      --muted: #8fb3a4;
+      --neon-green: rgba(16, 185, 129, 0.72);
+      --neon-green-glow: rgba(16, 185, 129, 0.16);
+      --neon-yellow: #eab308;
+      --ari: #10b981;
+      --jemka: #3b82f6;
+      --nori: #eab308;
+      --gemini: #a855f7;
+      --all: #ec4899;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    textarea, input, select, .selectable { user-select: text; -webkit-user-select: text; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+      font-size: 22px;
+    }
+
+    .app {
+      display: flex; flex-direction: column; width: 100%; height: 100dvh; position: relative;
+      border: 1.5px solid var(--neon-green);
+    }
+
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 10px 12px; background: var(--panel); border-top: 2px solid var(--neon-green); border-bottom: 1.5px solid var(--neon-green); flex-shrink: 0;
+      min-height: 56px;
+    }
+    .top-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .room-badge {
+      width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0;
+      border: 1px solid rgba(255,255,255,0.4);
+    }
+    .title { font-weight: 800; font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .actions { display: flex; gap: 6px; flex-shrink: 0; }
+    .btn {
+      background: var(--panel-2); color: var(--text); border: 1.5px solid var(--neon-green);
+      box-shadow: 0 0 6px var(--neon-green-glow);
+      border-radius: 10px; padding: 7px 11px; font-size: 17px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .btn:active { background: var(--panel-3); }
+
+    #muteBtn {
+      min-width: 44px;
+      min-height: 40px;
+      padding: 6px 10px;
+      font-size: 20px;
+      line-height: 1;
+    }
+    .bell-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      font-size: 21px;
+      line-height: 1;
+    }
+    .bell-slash {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .rooms-bar {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px;
+      padding: 7px 8px; background: #091914; border-bottom: 1.5px solid var(--neon-green); flex-shrink: 0;
+    }
+    .rbtn {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+      background: var(--panel); color: var(--text); border: 1.5px solid var(--neon-green);
+      border-radius: 10px; padding: 6px 2px; font-size: 15px; font-weight: 700; cursor: pointer;
+      position: relative; min-height: 50px; opacity: 0.86;
+    }
+    .rbtn.active {
+      opacity: 1; background: var(--panel-2);
+      box-shadow: 0 0 8px rgba(16, 185, 129, 0.32);
+    }
+    .rbtn .badge-num {
+      position: absolute; top: 3px; right: 4px; background: #16a34a; color: #fff;
+      font-size: 12px; font-weight: 800; border-radius: 99px; padding: 1px 6px; display: none;
+      border: 1px solid #6ee7b7;
+    }
+    .rbtn .badge-num.show { display: inline-block; }
+
+    .pair-bar {
+      display: none; align-items: center; gap: 8px;
+      padding: 6px 10px; background: #0a1c16; border-bottom: 1px solid var(--neon-green);
+      font-size: 15px; flex-shrink: 0;
+    }
+    .pair-bar.show { display: flex; }
+    .pair-bar select {
+      flex: 1; background: var(--panel-2); color: var(--text);
+      border: 1.5px solid var(--neon-green); border-radius: 8px;
+      padding: 5px 8px; font-size: 15px; font-weight: 700;
+    }
+
+    .drawer {
+      display: none; background: var(--panel); border-bottom: 1.5px solid var(--neon-green);
+      padding: 12px 14px; font-size: 17px; flex-shrink: 0; z-index: 15; max-height: 48dvh; overflow-y: auto;
+    }
+    .drawer.open { display: block; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 11px; }
+    .row:last-child { margin-bottom: 0; }
+    .row label { flex: 1; min-width: 0; }
+    .row input[type="range"] { width: 120px; flex-shrink: 0; accent-color: #22c55e; }
+    .row input[type="text"], .row input[type="password"] {
+      flex: 1; background: var(--bg); color: var(--text); border: 1.5px solid var(--neon-green);
+      border-radius: 8px; padding: 9px 10px; font-size: 17px;
+    }
+
+    .feed {
+      flex: 1; overflow-y: auto; padding: 12px 12px 18px;
+      display: flex; flex-direction: column; gap: 12px;
+      background-color: var(--panel);
+    }
+    .date-sep {
+      align-self: center; background: var(--panel-2); color: var(--muted);
+      border: 1.5px solid var(--neon-green);
+      font-size: 15px; font-weight: 700; padding: 4px 12px; border-radius: 12px;
+      margin: 4px 0;
+    }
+    .msg { display: flex; flex-direction: column; max-width: 92%; position: relative; }
+    .msg.out { align-self: flex-end; align-items: flex-end; }
+    .msg.in { align-self: flex-start; align-items: flex-start; }
+    .msg.selected .bubble { outline: 2px solid #34d399; background: #143629; }
+
+    .bubble {
+      background: var(--panel); border: 1.5px solid var(--neon-green);
+      box-shadow: 0 0 8px var(--neon-green-glow);
+      border-radius: 15px;
+      padding: 12px 15px 11px; word-break: break-word; min-width: 120px;
+    }
+    .msg.out .bubble { background: #102b21; border-right: 4px solid var(--ari); }
+    .msg.in .bubble { border-left: 4px solid var(--ari); }
+
+    .meta {
+      font-size: 20px; font-weight: 700; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+      -webkit-text-stroke: 0.35px rgba(255, 255, 255, 0.8);
+      text-shadow:
+        -0.6px 0 0 rgba(255, 255, 255, 0.72),
+        0.6px 0 0 rgba(255, 255, 255, 0.72),
+        0 -0.6px 0 rgba(255, 255, 255, 0.72),
+        0 0.6px 0 rgba(255, 255, 255, 0.72);
+    }
+    .tag-pill {
+      font-size: 13px; font-weight: 700; padding: 2px 7px; border-radius: 6px;
+      background: rgba(255,255,255,0.09); color: var(--muted);
+      border: 1px solid var(--neon-green);
+    }
+
+    .quote-box {
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid var(--neon-green);
+      border-left: 3px solid #34d399;
+      border-radius: 8px;
+      padding: 8px 11px;
+      margin-bottom: 8px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    .quote-who { font-weight: 700; font-size: 15px; margin-bottom: 2px; color: #6ee7b7; }
+    .quote-txt {
+      color: #cfe8dc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 270px;
+    }
+
+    .img-preview {
+      max-width: 100%; max-height: 320px; width: auto; height: auto; border-radius: 12px; display: block;
+      margin-bottom: 8px; object-fit: contain; background: rgba(0, 0, 0, 0.28); cursor: pointer;
+      border: 1.5px solid var(--neon-green);
+    }
+    .video-wrap {
+      position: relative; display: inline-block; max-width: 100%; width: fit-content;
+      margin-bottom: 8px; border-radius: 12px; overflow: hidden;
+      background: #000; border: 1.5px solid var(--neon-green);
+    }
+    .video-preview {
+      max-width: 100%; max-height: 300px; width: auto; height: auto; display: block;
+      background: #000;
+    }
+    .fs-btn {
+      margin-top: 5px; width: 100%; background: rgba(255,255,255,0.08); color: #e9f5ef;
+      border: 1.5px solid var(--neon-green); border-radius: 9px; padding: 7px 10px;
+      font-size: 15px; font-weight: 700; cursor: pointer;
+    }
+
+    .file-card {
+      display: inline-flex; align-items: center; gap: 8px; max-width: 100%; width: fit-content;
+      background: rgba(255, 255, 255, 0.06); border: 1.5px solid var(--neon-green);
+      border-radius: 10px; padding: 7px 11px; margin-bottom: 7px; cursor: pointer;
+      text-decoration: none; color: var(--text);
+    }
+    .file-icon { font-size: 20px; flex-shrink: 0; line-height: 1; }
+    .file-dl { font-size: 16px; font-weight: 700; color: #b7dfd0; flex-shrink: 0; white-space: nowrap; }
+
+    .text { font-size: 22px; line-height: 1.45; white-space: pre-wrap; font-weight: 600; letter-spacing: 0.01em; }
+    .msg-footer {
+      display: flex; align-items: center; justify-content: flex-end; gap: 6px;
+      margin-top: 6px; font-size: 14px; color: var(--muted);
+    }
+    .ticks { font-size: 16px; font-weight: 800; letter-spacing: -2px; }
+    .ticks.sent { color: #8fb3a4; }
+    .ticks.delivered { color: #bfe3d3; }
+    .ticks.read { color: #34d399; }
+
+    @keyframes flashPulse {
+      0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.85); }
+      100% { box-shadow: 0 0 0 12px rgba(52, 211, 153, 0); }
+    }
+    .flash .bubble { animation: flashPulse 1.1s ease-out; }
+
+    .composer {
+      background: var(--panel); border-top: 1.5px solid var(--neon-green);
+      padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 8px; flex-shrink: 0;
+    }
+
+    .attach-banner {
+      display: none; align-items: center; justify-content: space-between; gap: 8px;
+      background: var(--panel-2); border: 1.5px solid var(--neon-green); border-left: 4px solid #34d399; border-radius: 10px;
+      padding: 8px 11px; font-size: 16px; max-width: 100%; overflow: hidden;
+    }
+    .attach-banner.show { display: flex; }
+    .attach-info { min-width: 0; flex: 1; overflow: hidden; }
+    .attach-title { font-weight: 700; font-size: 14px; color: #6ee7b7; margin-bottom: 2px; }
+    .attach-preview { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); font-size: 16px; max-width: 100%; }
+    .attach-close {
+      background: transparent; border: none; color: var(--muted); font-size: 22px;
+      font-weight: 700; cursor: pointer; padding: 0 4px;
+    }
+
+    .targets-wrap { display: flex; flex-direction: column; gap: 5px; }
+    .targets-hint { font-size: 14px; font-weight: 700; color: var(--muted); padding: 0 2px; }
+    .targets { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+    .tbtn {
+      border: 1.5px solid var(--neon-green); border-radius: 12px; padding: 11px 4px; min-height: 46px;
+      font-size: 16px; font-weight: 800; color: #fff; background: var(--panel-2);
+      cursor: pointer; opacity: 0.88; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .tbtn.active { opacity: 1; box-shadow: 0 0 0 1.5px rgba(255,255,255,0.45); }
+
+    .bar { display: flex; align-items: flex-end; gap: 7px; }
+    .clip-btn {
+      width: 50px; height: 50px; border-radius: 50%; border: 1.5px solid var(--neon-yellow);
+      box-shadow: 0 0 7px rgba(234, 179, 8, 0.34);
+      background: var(--ari); color: #ffffff; font-size: 22px; cursor: pointer; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+    }
+    textarea {
+      flex: 1; min-height: 50px; max-height: 136px; resize: none;
+      border-radius: 16px; border: 1.5px solid var(--neon-green); background: var(--bg);
+      box-shadow: inset 0 0 6px rgba(16, 185, 129, 0.12);
+      color: var(--text); padding: 11px 14px; font-size: 21px; font-family: inherit; line-height: 1.38;
+    }
+    textarea:focus {
+      outline: none;
+      border-color: #34d399;
+      box-shadow: 0 0 8px rgba(52, 211, 153, 0.28);
+    }
+    .send {
+      width: 50px; height: 50px; border-radius: 50%;
+      border: 1.5px solid var(--neon-yellow);
+      box-shadow: 0 0 8px rgba(234, 179, 8, 0.38);
+      background: var(--ari); color: #ffffff; font-size: 21px; font-weight: 700; cursor: pointer; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+
+    .ctx-backdrop {
+      display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.58);
+      z-index: 40; align-items: flex-end; justify-content: center; padding: 12px;
+    }
+    .ctx-backdrop.open { display: flex; }
+    .ctx-sheet {
+      width: 100%; max-width: 480px; background: var(--panel); border: 1.5px solid var(--neon-green);
+      box-shadow: 0 0 14px rgba(16, 185, 129, 0.24);
+      border-radius: 18px; padding: 8px; display: flex; flex-direction: column; gap: 4px;
+    }
+    .ctx-item {
+      display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+      background: transparent; color: var(--text); border: 1px solid transparent; border-radius: 12px;
+      padding: 14px 15px; font-size: 19px; font-weight: 600; cursor: pointer;
+    }
+    .ctx-item:active { background: var(--panel-2); border-color: var(--neon-green); }
+    .ctx-item.danger { color: #f87171; }
+    .ctx-sep { height: 1px; background: var(--neon-green); opacity: 0.45; margin: 4px 8px; }
+
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.74);
+      z-index: 50; align-items: center; justify-content: center; padding: 14px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: 100%; max-width: 460px; max-height: 88dvh; overflow-y: auto; overflow-x: hidden;
+      background: var(--panel); border: 1.5px solid var(--neon-green);
+      box-shadow: 0 0 16px rgba(16, 185, 129, 0.25);
+      border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .modal-title {
+      font-size: 18px; font-weight: 700; margin-bottom: 2px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+    }
+    .modal-sub { font-size: 17px; color: var(--muted); line-height: 1.38; }
+    .modal-img { width: 100%; max-height: 74dvh; object-fit: contain; border-radius: 12px; background: #000; border: 1.5px solid var(--neon-green); }
+    .modal-video { width: 100%; max-height: 74dvh; border-radius: 12px; background: #000; border: 1.5px solid var(--neon-green); }
+    .modal-btn {
+      width: 100%; text-align: left; background: var(--panel-2); color: var(--text);
+      border: 1.5px solid var(--neon-green); border-radius: 12px; padding: 12px 14px;
+      font-size: 18px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: space-between;
+    }
+    .modal-btn.danger { color: #fca5a5; border-color: rgba(239,68,68,0.65); background: rgba(239,68,68,0.12); }
+    .modal-cancel {
+      background: var(--panel-2); border: 1.5px solid var(--neon-green); border-radius: 10px; color: var(--muted); font-size: 18px;
+      font-weight: 700; padding: 8px 18px; cursor: pointer; align-self: center; margin-top: 2px;
+    }
+
+    .toast {
+      position: fixed; bottom: 96px; left: 50%; transform: translateX(-50%);
+      background: #102b21; color: #ecfdf5; border: 1.5px solid var(--neon-green);
+      box-shadow: 0 0 10px rgba(16, 185, 129, 0.28);
+      padding: 10px 18px; border-radius: 20px; font-size: 17px; font-weight: 600;
+      z-index: 60; opacity: 0; pointer-events: none; transition: opacity 0.2s ease;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="top-left">
+        <span id="roomDot" class="room-badge"></span>
+        <span id="roomTitle" class="title">Общий чат</span>
+      </div>
+      <div class="actions">
+        <button id="muteBtn" class="btn" type="button" title="Быстро вкл/выкл звук">🔔</button>
+        <button id="syncBtn" class="btn" type="button" title="Синхронизировать">↻</button>
+        <button id="cfgBtn" class="btn" type="button" title="Настройки">⚙</button>
+      </div>
+    </header>
+
+    <nav id="roomsBar" class="rooms-bar" aria-label="Окна чатов"></nav>
+
+    <div id="pairBar" class="pair-bar" aria-hidden="true"></div>
+
+    <section id="drawer" class="drawer">
+      <div class="row">
+        <label for="volRange"><strong>Громкость входящего:</strong> <span id="volVal">85%</span></label>
+        <input id="volRange" type="range" min="5" max="100" value="85" />
+      </div>
+      <div class="row">
+        <label for="bloopVolRange"><strong>Громкость бульканья:</strong> <span id="bloopVolVal">75%</span></label>
+        <input id="bloopVolRange" type="range" min="5" max="100" value="75" />
+      </div>
+      <div class="row">
+        <label for="bloopToggle"><strong>Звук отправки (бульканье):</strong></label>
+        <button id="bloopToggle" class="btn" type="button">Вкл</button>
+      </div>
+      <div class="row">
+        <input id="ownerInp" type="text" placeholder="GitHub owner (almoskalets-dev)" />
+        <input id="repoInp" type="text" placeholder="Repository (ai-common-room)" />
+        <button id="saveRepo" class="btn" type="button">Ок</button>
+      </div>
+      <div class="row">
+        <input id="tokInp" type="password" placeholder="GitHub Token (для записи в репо)" />
+        <button id="saveTok" class="btn" type="button">Ок</button>
+      </div>
+    </section>
+
+    <main id="feed" class="feed"></main>
+
+    <footer class="composer">
+      <div id="attachBanner" class="attach-banner">
+        <div class="attach-info">
+          <div id="attachTitle" class="attach-title">Ответ</div>
+          <div id="attachPreview" class="attach-preview"></div>
+        </div>
+        <button id="attachClose" class="attach-close" type="button" title="Отменить">✕</button>
+      </div>
+
+      <div id="targetsWrap" class="targets-wrap">
+        <div id="targetsHint" class="targets-hint">Кому отправить:</div>
+        <div id="targets" class="targets"></div>
+      </div>
+
+      <input id="galInp" type="file" accept="image/*,video/*" style="display:none" />
+      <input id="fileInp" type="file" accept="*/*" style="display:none" />
+
+      <div class="bar">
+        <button id="clipBtn" class="clip-btn" type="button" title="Прикрепить"><span style="color:#ffffff;filter:grayscale(1) brightness(1.8);">📎</span></button>
+        <textarea id="inp" rows="1" placeholder="Напиши или надиктуй..."></textarea>
+        <button id="sendBtn" class="send" type="button" title="Отправить">➤</button>
+      </div>
+    </footer>
+  </div>
+
+  <div id="ctxBackdrop" class="ctx-backdrop">
+    <div class="ctx-sheet" role="menu">
+      <button id="ctxReply" class="ctx-item" type="button">↩ Ответить</button>
+      <button id="ctxForward" class="ctx-item" type="button">↪ Переслать</button>
+      <button id="ctxCopy" class="ctx-item" type="button">📋 Копировать</button>
+      <div class="ctx-sep"></div>
+      <button id="ctxDelete" class="ctx-item danger" type="button">🗑 Удалить</button>
+    </div>
+  </div>
+
+  <div id="modalBackdrop" class="modal-backdrop">
+    <div id="modalCard" class="modal-card"></div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const AGENTS = {
+        ari:    { name: "Ари",    icon: "🧝‍♀️", color: "#10b981", short: "Ари" },
+        jemka:  { name: "Джемке", icon: "👾", color: "#3b82f6", short: "Джемка" },
+        nori:   { name: "Нори",   icon: "🦋", color: "#eab308", short: "Нори" },
+        gemini: { name: "Gemini", icon: "🔮", color: "#a855f7", short: "Gemini" }
+      };
+
+      const ROOMS = {
+        all:    { id: "all",    title: "Общий чат", tabLabel: "Всем",   icon: "📢", color: "#ec4899" },
+        ari:    { id: "ari",    title: "Ари",       tabLabel: "Ари",    icon: "🧝‍♀️", color: "#10b981" },
+        jemka:  { id: "jemka",  title: "Джемке",    tabLabel: "Джемка", icon: "👾", color: "#3b82f6" },
+        nori:   { id: "nori",   title: "Нори",      tabLabel: "Нори",   icon: "🦋", color: "#eab308" },
+        gemini: { id: "gemini", title: "Gemini",    tabLabel: "Gemini", icon: "🔮", color: "#a855f7" }
+      };
+
+      const PAIR_FILES = [
+        "djemka_ari.json",
+        "djemka_nori.json",
+        "djemka_gemini.json",
+        "ari_nori.json",
+        "ari_gemini.json",
+        "nori_gemini.json"
+      ];
+
+      const ROOM_ORDER = ["all", "ari", "jemka", "nori", "gemini"];
+      const TARGET_ORDER = ["ari", "jemka", "nori", "gemini", "all"];
+
+      function safeParse(raw, fallback) {
+        try {
+          const v = JSON.parse(raw);
+          return v ?? fallback;
+        } catch (_) {
+          return fallback;
+        }
+      }
+
+      function safeGetItem(storage, key, fallback = null) {
+        try {
+          const val = storage.getItem(key);
+          return val === null ? fallback : val;
+        } catch (_) {
+          return fallback;
+        }
+      }
+
+      function safeSetItem(storage, key, val) {
+        try {
+          storage.setItem(key, val);
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      const state = {
+        room: safeGetItem(localStorage, "acr_room", "all"),
+        target: safeGetItem(localStorage, "acr_target", "ari"),
+        directMode: safeGetItem(localStorage, "acr_direct_mode", "sasha"),
+        owner: safeGetItem(localStorage, "acr_owner", (safeGetItem(localStorage, "acr_repo", "almoskalets-dev/ai-common-room").split("/")[0] || "almoskalets-dev")),
+        repoName: safeGetItem(localStorage, "acr_repo_name", (safeGetItem(localStorage, "acr_repo", "almoskalets-dev/ai-common-room").split("/")[1] || "ai-common-room")),
+        token: safeGetItem(localStorage, "acr_token", ""),
+        soundEnabled: safeGetItem(localStorage, "acr_sound_on", "1") !== "0",
+        vol: Number(safeGetItem(localStorage, "acr_vol", "85")),
+        bloopVol: Number(safeGetItem(localStorage, "acr_bloop_vol", "75")),
+        bloopEnabled: safeGetItem(localStorage, "acr_bloop", "1") !== "0",
+        fileShas: safeParse(safeGetItem(localStorage, "acr_file_shas", "{}"), {}),
+        fileCounts: safeParse(safeGetItem(localStorage, "acr_file_counts", "{}"), {}),
+        deletedIds: new Set(safeParse(safeGetItem(localStorage, "acr_deleted_ids", "[]"), [])),
+        msgs: safeParse(safeGetItem(localStorage, "acr_msgs", "[]"), []),
+        unread: safeParse(safeGetItem(localStorage, "acr_unread", '{"all":0,"ari":0,"jemka":0,"nori":0,"gemini":0}'), { all: 0, ari: 0, jemka: 0, nori: 0, gemini: 0 }),
+        replyTo: null,
+        forwardMsg: null,
+        attachedFile: null,
+        contextMsgId: null,
+        syncInFlight: false
+      };
+
+      if (!ROOMS[state.room]) state.room = "all";
+      state.directMode = "sasha";
+      function getRepoFullName() { return String(state.owner || "").trim() + "/" + String(state.repoName || "").trim(); }
+      if (!Number.isFinite(state.vol)) state.vol = 85;
+      if (!Number.isFinite(state.bloopVol)) state.bloopVol = 75;
+
+      const feed = document.getElementById("feed");
+      const roomsBar = document.getElementById("roomsBar");
+      const pairBar = document.getElementById("pairBar");
+      const targetsHint = document.getElementById("targetsHint");
+      const targets = document.getElementById("targets");
+      const inp = document.getElementById("inp");
+      const galInp = document.getElementById("galInp");
+      const fileInp = document.getElementById("fileInp");
+      const drawer = document.getElementById("drawer");
+      const volRange = document.getElementById("volRange");
+      const volVal = document.getElementById("volVal");
+      const bloopVolRange = document.getElementById("bloopVolRange");
+      const bloopVolVal = document.getElementById("bloopVolVal");
+      const bloopToggle = document.getElementById("bloopToggle");
+      const repoInp = document.getElementById("repoInp");
+      const tokInp = document.getElementById("tokInp");
+      const roomTitle = document.getElementById("roomTitle");
+      const roomDot = document.getElementById("roomDot");
+      const attachBanner = document.getElementById("attachBanner");
+      const attachTitle = document.getElementById("attachTitle");
+      const attachPreview = document.getElementById("attachPreview");
+      const ctxBackdrop = document.getElementById("ctxBackdrop");
+      const modalBackdrop = document.getElementById("modalBackdrop");
+      const modalCard = document.getElementById("modalCard");
+      const toastEl = document.getElementById("toast");
+
+      let toastTimer = null;
+      function showToast(msg) {
+        if (!toastEl) return;
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2200);
+      }
+
+      let audioCtx = null;
+      function getCtx() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) {
+            try { audioCtx = new AC(); } catch (_) { audioCtx = null; }
+          }
+        }
+        if (audioCtx && audioCtx.state === "suspended") {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function bloopSend() {
+        if (!state.soundEnabled || !state.bloopEnabled) return;
+        const a = getCtx();
+        if (!a) return;
+        try {
+          const t = a.currentTime;
+          const lvl = Math.max(0.02, (state.bloopVol / 100) * 0.42);
+          const o = a.createOscillator();
+          const g = a.createGain();
+          o.type = "sine";
+          o.frequency.setValueAtTime(210, t);
+          o.frequency.exponentialRampToValueAtTime(540, t + 0.095);
+          g.gain.setValueAtTime(0.001, t);
+          g.gain.linearRampToValueAtTime(lvl, t + 0.012);
+          g.gain.exponentialRampToValueAtTime(0.0008, t + 0.11);
+          o.connect(g);
+          g.connect(a.destination);
+          o.start(t);
+          o.stop(t + 0.12);
+        } catch (_) {}
+      }
+
+      function alertIn() {
+        if (!state.soundEnabled) return;
+        const a = getCtx();
+        if (!a) return;
+        try {
+          const gainLvl = Math.max(0.03, (state.vol / 100) * 0.85);
+          [[784, 0, 0.14], [1046.5, 0.15, 0.16], [1318.5, 0.32, 0.25]].forEach(([f, d, dur]) => {
+            const t = a.currentTime + d;
+            const o = a.createOscillator();
+            const g = a.createGain();
+            o.type = "triangle";
+            o.frequency.setValueAtTime(f, t);
+            g.gain.setValueAtTime(0.001, t);
+            g.gain.linearRampToValueAtTime(gainLvl, t + 0.015);
+            g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+            o.connect(g);
+            g.connect(a.destination);
+            o.start(t);
+            o.stop(t + dur + 0.02);
+          });
+        } catch (_) {}
+      }
+
+      function sanitizeFileForStorage(file) {
+        if (!file) return null;
+        return {
+          name: file.name || "file",
+          size: file.size || 0,
+          mime: file.mime || "application/octet-stream",
+          mediaKey: file.mediaKey || null,
+          ghPath: file.ghPath || null,
+          downloadUrl: file.downloadUrl || null,
+          dataUrl: (!file.mediaKey && file.dataUrl && file.dataUrl.length <= 220000) ? file.dataUrl : undefined
+        };
+      }
+
+      function saveState() {
+        try {
+          const slimMsgs = state.msgs.slice(-220).map((m) => {
+            const copy = { ...m };
+            delete copy._hydrating;
+            if (copy.file) {
+              const keepDataUrl = !copy.file.mediaKey && copy.file.dataUrl && copy.file.dataUrl.length <= 220000;
+              copy.file = {
+                name: copy.file.name,
+                size: copy.file.size,
+                mime: copy.file.mime,
+                mediaKey: copy.file.mediaKey || null,
+                ghPath: copy.file.ghPath || null,
+                downloadUrl: copy.file.downloadUrl || null,
+                ...(keepDataUrl ? { dataUrl: copy.file.dataUrl } : {})
+              };
+            }
+            return copy;
+          });
+          safeSetItem(localStorage, "acr_room", state.room);
+          safeSetItem(localStorage, "acr_target", state.target);
+          safeSetItem(localStorage, "acr_direct_mode", state.directMode);
+          safeSetItem(localStorage, "acr_msgs", JSON.stringify(slimMsgs));
+          safeSetItem(localStorage, "acr_unread", JSON.stringify(state.unread));
+          safeSetItem(localStorage, "acr_file_shas", JSON.stringify(state.fileShas));
+          safeSetItem(localStorage, "acr_file_counts", JSON.stringify(state.fileCounts));
+          safeSetItem(localStorage, "acr_deleted_ids", JSON.stringify(Array.from(state.deletedIds).slice(-400)));
+        } catch (_) {}
+      }
+
+      function formatTimeShort(tsMs) {
+        const d = new Date(tsMs || Date.now());
+        if (!Number.isFinite(d.getTime())) return "";
+        return d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+      }
+
+      function formatDateLabel(tsMs) {
+        const d = new Date(tsMs || Date.now());
+        if (!Number.isFinite(d.getTime())) return "Сегодня";
+        const now = new Date();
+        const todayStr = now.toDateString();
+        const yest = new Date(now);
+        yest.setDate(now.getDate() - 1);
+        if (d.toDateString() === todayStr) return "Сегодня";
+        if (d.toDateString() === yest.toDateString()) return "Вчера";
+        return d.toLocaleDateString("ru-RU", {
+          day: "2-digit",
+          month: "long",
+          year: now.getFullYear() !== d.getFullYear() ? "numeric" : undefined
+        });
+      }
+
+      function formatBytes(bytes) {
+        if (typeof bytes !== "number" || !Number.isFinite(bytes) || bytes <= 0) return "";
+        if (bytes < 1024) return bytes + " Б";
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " КБ";
+        return (bytes / (1024 * 1024)).toFixed(1) + " МБ";
+      }
+
+      function isImageFile(file) {
+        if (!file) return false;
+        const mime = (file.mime || "").toLowerCase();
+        const name = (file.name || "").toLowerCase();
+        return mime.startsWith("image/") || /\.(png|jpe?g|gif|webp|bmp|svg)$/.test(name);
+      }
+
+      function isVideoFile(file) {
+        if (!file) return false;
+        const mime = (file.mime || "").toLowerCase();
+        const name = (file.name || "").toLowerCase();
+        return mime.startsWith("video/") || /\.(mp4|mov|webm|mkv|3gp|m4v)$/.test(name);
+      }
+
+      function fileIconByName(name) {
+        const n = (name || "").toLowerCase();
+        if (/\.(png|jpe?g|gif|webp|bmp|svg)$/.test(n)) return "🖼";
+        if (/\.(mp4|mov|webm|mkv|3gp|m4v)$/.test(n)) return "🎬";
+        if (/\.(mp3|wav|ogg|m4a|flac)$/.test(n)) return "🎵";
+        if (/\.(zip|rar|7z|tar|gz|xz)$/.test(n)) return "🗜";
+        if (/\.(pdf)$/.test(n)) return "📕";
+        if (/\.(py|js|html|css|json|md|txt|csv|sh|apk)$/.test(n)) return "📄";
+        return "📎";
+      }
+
+      function normalizeAgentKey(raw) {
+        const s = String(raw || "").trim().toLowerCase();
+        if (s.includes("саш") || s === "sasha") return "sasha";
+        if (s.includes("ар") || s === "ari") return "ari";
+        if (s.includes("джем") || s === "jemka") return "jemka";
+        if (s.includes("нор") || s === "nori") return "nori";
+        if (s.includes("gem")) return "gemini";
+        if (s === "all" || s.includes("всем") || s.includes("общ")) return "all";
+        return s || "ari";
+      }
+
+      function getSenderLabel(senderKey) {
+        const k = normalizeAgentKey(senderKey);
+        if (k === "sasha") return "Саша";
+        if (AGENTS[k]) return AGENTS[k].icon + " " + AGENTS[k].name;
+        return senderKey || "Участник";
+      }
+
+      function getAgentColor(key) {
+        const k = normalizeAgentKey(key);
+        if (AGENTS[k]) return AGENTS[k].color;
+        if (ROOMS[k]) return ROOMS[k].color;
+        return "#10b981";
+      }
+
+      function renderRoomsBar() {
+        roomsBar.innerHTML = "";
+        ROOM_ORDER.forEach((rk) => {
+          const rm = ROOMS[rk];
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "rbtn" + (state.room === rk ? " active" : "");
+          b.style.borderColor = state.room === rk ? rm.color : "rgba(16, 185, 129, 0.72)";
+
+          const ic = document.createElement("span");
+          ic.textContent = rm.icon;
+          ic.style.fontSize = "18px";
+
+          const lb = document.createElement("span");
+          lb.textContent = rm.tabLabel;
+          lb.style.color = rk === "all" ? "#ffffff" : (state.room === rk ? rm.color : "var(--text)");
+
+          const cnt = state.unread[rk] || 0;
+          const badge = document.createElement("span");
+          badge.className = "badge-num" + (cnt > 0 && state.room !== rk ? " show" : "");
+          badge.textContent = cnt > 99 ? "99+" : String(cnt);
+
+          b.appendChild(ic);
+          b.appendChild(lb);
+          b.appendChild(badge);
+          b.onclick = () => switchRoom(rk);
+          roomsBar.appendChild(b);
+        });
+      }
+
+      function updateHeaderTitle() {
+        const rm = ROOMS[state.room];
+        if (state.room === "all") {
+          roomTitle.textContent = "Общий чат";
+          pairBar.classList.remove("show");
+        } else {
+          pairBar.classList.remove("show");
+          roomTitle.textContent = "Личка · " + rm.title;
+        }
+        roomDot.style.background = rm.color;
+      }
+
+
+      function switchRoom(rk) {
+        if (!ROOMS[rk]) rk = "all";
+        state.room = rk;
+        if (rk !== "all") {
+          state.target = rk;
+        }
+        state.unread[rk] = 0;
+        clearAttachment();
+        updateHeaderTitle();
+        renderTargets();
+        saveState();
+        renderRoomsBar();
+        renderFeed();
+      }
+
+      function renderTargets() {
+        const activeTarget = state.room === "all" ? state.target : state.room;
+        const activeMeta = activeTarget === "all" ? ROOMS.all : AGENTS[activeTarget];
+        targetsHint.textContent = "Кому: " + (activeMeta ? (activeMeta.icon + " " + activeMeta.name) : activeTarget) +
+          (state.room !== "all" ? " (нажми любую кнопку, чтобы переключиться)" : "");
+
+        targets.innerHTML = "";
+        TARGET_ORDER.forEach((tk) => {
+          const isAll = tk === "all";
+          const meta = isAll ? { name: "Всем", icon: "📢", color: "#ec4899" } : AGENTS[tk];
+          const isSelected = activeTarget === tk;
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "tbtn" + (isSelected ? " active" : "");
+          b.style.borderColor = meta.color;
+          if (isSelected) {
+            b.style.background = meta.color;
+            b.style.color = tk === "nori" ? "#111" : "#fff";
+          }
+          b.textContent = meta.icon + " " + meta.name;
+          b.onclick = () => {
+            state.target = tk;
+            if (state.room !== "all" && state.room !== tk) {
+              switchRoom(tk);
+              return;
+            }
+            saveState();
+            renderTargets();
+          };
+          targets.appendChild(b);
+        });
+      }
+
+      function setAttachment(mode, payload) {
+        state.replyTo = mode === "reply" ? payload : null;
+        state.forwardMsg = mode === "forward" ? payload : null;
+        if (mode === "reply" && payload) {
+          state.attachedFile = null;
+          attachBanner.style.borderLeftColor = getAgentColor(payload.sender);
+          attachTitle.textContent = "Ответ на " + payload.senderName;
+          attachPreview.textContent = payload.text || (payload.fileName ? "📎 " + payload.fileName : "");
+          attachBanner.classList.add("show");
+          inp.focus();
+        } else if (mode === "forward" && payload) {
+          state.attachedFile = null;
+          attachBanner.style.borderLeftColor = "#ec4899";
+          attachTitle.textContent = "Переслать (от " + payload.senderName + ") — выбери окно и жми ➤";
+          attachPreview.textContent = payload.text || (payload.fileName ? "📎 " + payload.fileName : "");
+          attachBanner.classList.add("show");
+        } else if (mode === "file" && payload) {
+          attachBanner.style.borderLeftColor = "#10b981";
+          const isImg = isImageFile(payload);
+          const isVid = isVideoFile(payload);
+          attachTitle.textContent = isImg ? "Фото готово к отправке" : (isVid ? "Видео готово к отправке" : "Файл готов к отправке");
+          attachPreview.textContent = (payload.name || (isImg ? "Фото" : (isVid ? "Видео" : "Файл"))) + (payload.size ? " · " + formatBytes(payload.size) : "");
+          attachBanner.classList.add("show");
+        } else {
+          clearAttachment();
+        }
+        persistDraftToSession();
+      }
+
+      function clearAttachment() {
+        state.replyTo = null;
+        state.forwardMsg = null;
+        state.attachedFile = null;
+        fileInp.value = "";
+        galInp.value = "";
+        attachBanner.classList.remove("show");
+        persistDraftToSession();
+      }
+
+      document.getElementById("attachClose").onclick = clearAttachment;
+
+      let mediaDbPromise = null;
+      function openMediaDb() {
+        if (mediaDbPromise) return mediaDbPromise;
+        mediaDbPromise = new Promise((resolve) => {
+          try {
+            if (!window.indexedDB) return resolve(null);
+            const req = indexedDB.open("acr_media_store_v1", 1);
+            req.onupgradeneeded = () => {
+              const db = req.result;
+              if (!db.objectStoreNames.contains("blobs")) {
+                db.createObjectStore("blobs");
+              }
+            };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => resolve(null);
+          } catch (_) {
+            resolve(null);
+          }
+        });
+        return mediaDbPromise;
+      }
+
+      async function saveBlobToIdb(key, blob) {
+        if (!key || !blob) return;
+        const db = await openMediaDb();
+        if (!db) return;
+        return new Promise((resolve) => {
+          try {
+            const tx = db.transaction("blobs", "readwrite");
+            tx.objectStore("blobs").put(blob, key);
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => resolve(false);
+          } catch (_) {
+            resolve(false);
+          }
+        });
+      }
+
+      async function getBlobFromIdb(key) {
+        if (!key) return null;
+        const db = await openMediaDb();
+        if (!db) return null;
+        return new Promise((resolve) => {
+          try {
+            const tx = db.transaction("blobs", "readonly");
+            const req = tx.objectStore("blobs").get(key);
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => resolve(null);
+          } catch (_) {
+            resolve(null);
+          }
+        });
+      }
+
+      function setPreviewUrlForFile(fileObj, blob) {
+        if (!fileObj || !blob) return false;
+        try {
+          const nextUrl = URL.createObjectURL(blob);
+          if (fileObj.previewUrl && fileObj.previewUrl.startsWith("blob:")) {
+            try { URL.revokeObjectURL(fileObj.previewUrl); } catch (_) {}
+          }
+          fileObj.previewUrl = nextUrl;
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      async function refreshLiveMediaUrls() {
+        let touched = false;
+        if (state.attachedFile && state.attachedFile.mediaKey) {
+          const blob = await getBlobFromIdb(state.attachedFile.mediaKey);
+          if (blob && setPreviewUrlForFile(state.attachedFile, blob)) touched = true;
+        }
+        for (const m of state.msgs) {
+          if (m.file && m.file.mediaKey) {
+            const blob = await getBlobFromIdb(m.file.mediaKey);
+            if (blob && setPreviewUrlForFile(m.file, blob)) touched = true;
+          }
+        }
+        if (touched) renderFeed();
+      }
+
+      function persistDraftToSession() {
+        try {
+          const draft = {
+            text: inp.value || "",
+            replyTo: state.replyTo || null,
+            forwardMsg: state.forwardMsg || null,
+            attachedMeta: state.attachedFile ? {
+              name: state.attachedFile.name,
+              size: state.attachedFile.size,
+              mime: state.attachedFile.mime,
+              mediaKey: state.attachedFile.mediaKey || "",
+              ghPath: state.attachedFile.ghPath || null,
+              downloadUrl: state.attachedFile.downloadUrl || null,
+              dataUrl: (!state.attachedFile.mediaKey && state.attachedFile.dataUrl && state.attachedFile.dataUrl.length <= 1500000) ? state.attachedFile.dataUrl : ""
+            } : null
+          };
+          safeSetItem(sessionStorage, "acr_draft_v1", JSON.stringify(draft));
+        } catch (_) {}
+      }
+
+      async function restoreDraftFromSession() {
+        try {
+          const raw = safeGetItem(sessionStorage, "acr_draft_v1", null);
+          if (!raw) return;
+          const draft = JSON.parse(raw);
+          if (!draft) return;
+          if (draft.text && !inp.value) {
+            inp.value = draft.text;
+            inp.style.height = "50px";
+            inp.style.height = Math.min(136, inp.scrollHeight) + "px";
+          }
+          if (draft.replyTo && !state.replyTo && !state.forwardMsg && !state.attachedFile) {
+            setAttachment("reply", draft.replyTo);
+          } else if (draft.forwardMsg && !state.forwardMsg && !state.replyTo && !state.attachedFile) {
+            setAttachment("forward", draft.forwardMsg);
+          }
+          if (draft.attachedMeta && !state.attachedFile) {
+            const m = draft.attachedMeta;
+            let restoredUrl = m.dataUrl || "";
+            if (m.mediaKey) {
+              const blob = await getBlobFromIdb(m.mediaKey);
+              if (blob) {
+                try { restoredUrl = URL.createObjectURL(blob); } catch (_) {}
+              }
+            }
+            state.attachedFile = {
+              name: m.name || "file",
+              size: m.size || 0,
+              mime: m.mime || "application/octet-stream",
+              mediaKey: m.mediaKey || "",
+              ghPath: m.ghPath || null,
+              downloadUrl: m.downloadUrl || null,
+              dataUrl: m.dataUrl || "",
+              previewUrl: restoredUrl,
+              base64: m.dataUrl && m.dataUrl.includes(",") ? m.dataUrl.split(",")[1] : ""
+            };
+            setAttachment("file", state.attachedFile);
+          }
+        } catch (_) {}
+      }
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) {
+          saveState();
+          persistDraftToSession();
+        } else {
+          restoreDraftFromSession().then(() => refreshLiveMediaUrls());
+        }
+      });
+
+      function inferMimeType(file) {
+        const rawMime = (file && file.type ? String(file.type) : "").toLowerCase().trim();
+        const name = (file && file.name ? String(file.name) : "").toLowerCase();
+        if (rawMime && rawMime !== "application/octet-stream" && rawMime !== "text/plain") {
+          return rawMime;
+        }
+        if (/\.(jpe?g)$/.test(name)) return "image/jpeg";
+        if (/\.png$/.test(name)) return "image/png";
+        if (/\.webp$/.test(name)) return "image/webp";
+        if (/\.gif$/.test(name)) return "image/gif";
+        if (/\.mp4$/.test(name)) return "video/mp4";
+        if (/\.mov$/.test(name)) return "video/quicktime";
+        if (/\.webm$/.test(name)) return "video/webm";
+        if (/\.pdf$/.test(name)) return "application/pdf";
+        if (/\.zip$/.test(name)) return "application/zip";
+        return rawMime || "application/octet-stream";
+      }
+
+      function arrayBufferToBase64(buf) {
+        const bytes = new Uint8Array(buf);
+        const chunk = 0x8000;
+        let out = "";
+        for (let i = 0; i < bytes.length; i += chunk) {
+          out += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+        }
+        return btoa(out);
+      }
+
+      async function handleSelectedFile(f, inputEl) {
+        if (!f) return;
+        const maxSize = 50 * 1024 * 1024;
+        if (f.size > maxSize) {
+          showToast("Файл слишком большой (лимит 50 МБ)");
+          if (inputEl) inputEl.value = "";
+          return;
+        }
+
+        const mime = inferMimeType(f);
+        const isImg = mime.startsWith("image/") || /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(f.name || "");
+        const isVid = mime.startsWith("video/") || /\.(mp4|mov|webm|mkv|3gp|m4v)$/i.test(f.name || "");
+
+        const binaryBlob = (f.type === mime) ? f : new Blob([f], { type: mime });
+        const mediaKey = "media_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
+        await saveBlobToIdb(mediaKey, binaryBlob);
+
+        let blobUrl = "";
+        try {
+          blobUrl = URL.createObjectURL(binaryBlob);
+        } catch (_) {}
+
+        const origExtMatch = (f.name || "").match(/(\.[a-zA-Z0-9]{1,8})$/);
+        const fallbackExt = isImg ? ".jpg" : (isVid ? ".mp4" : (origExtMatch ? origExtMatch[1].toLowerCase() : ""));
+        const cleanFileName = isImg
+          ? "photo_" + Date.now() + (origExtMatch && /^\.(png|jpe?g|gif|webp)$/i.test(origExtMatch[1]) ? origExtMatch[1].toLowerCase() : ".jpg")
+          : (isVid
+            ? "video_" + Date.now() + (origExtMatch && /^\.(mp4|mov|webm|mkv)$/i.test(origExtMatch[1]) ? origExtMatch[1].toLowerCase() : ".mp4")
+            : (f.name ? f.name.replace(/[^a-zA-Z0-9._-]/g, "_") : ("file_" + Date.now() + fallbackExt)));
+
+        let base64 = "";
+        if (f.size <= 3500000 && typeof binaryBlob.arrayBuffer === "function") {
+          try {
+            const buf = await binaryBlob.arrayBuffer();
+            base64 = arrayBufferToBase64(buf);
+          } catch (_) {}
+        }
+
+        state.attachedFile = {
+          name: cleanFileName,
+          size: f.size || 0,
+          mime,
+          mediaKey,
+          dataUrl: "",
+          previewUrl: blobUrl,
+          base64
+        };
+        setAttachment("file", state.attachedFile);
+        if (inputEl) inputEl.value = "";
+      }
+
+      function openAttachPicker() {
+        modalCard.innerHTML = "";
+        const title = document.createElement("div");
+        title.className = "modal-title";
+        title.textContent = "Прикрепить";
+        modalCard.appendChild(title);
+
+        const galBtn = document.createElement("button");
+        galBtn.type = "button";
+        galBtn.className = "modal-btn";
+        galBtn.textContent = "🖼 Галерея фото-видео";
+        galBtn.onclick = () => {
+          closeModal();
+          galInp.click();
+        };
+        modalCard.appendChild(galBtn);
+
+        const mgrBtn = document.createElement("button");
+        mgrBtn.type = "button";
+        mgrBtn.className = "modal-btn";
+        mgrBtn.textContent = "📁 Проводник / 📷 Камера";
+        mgrBtn.onclick = () => {
+          closeModal();
+          fileInp.click();
+        };
+        modalCard.appendChild(mgrBtn);
+
+        const cancel = document.createElement("button");
+        cancel.type = "button";
+        cancel.className = "modal-cancel";
+        cancel.textContent = "Отмена";
+        cancel.onclick = closeModal;
+        modalCard.appendChild(cancel);
+
+        modalBackdrop.classList.add("open");
+      }
+
+      document.getElementById("clipBtn").onclick = openAttachPicker;
+
+      galInp.onchange = () => handleSelectedFile(galInp.files && galInp.files[0], galInp);
+      fileInp.onchange = () => handleSelectedFile(fileInp.files && fileInp.files[0], fileInp);
+
+      function getMediaSrc(file) {
+        if (!file) return "";
+        if (file.previewUrl) return file.previewUrl;
+        if (file.dataUrl) return file.dataUrl;
+        if (file.downloadUrl) return file.downloadUrl;
+        if (file.ghPath && getRepoFullName().includes("/")) {
+          return "https://raw.githubusercontent.com/" + getRepoFullName() + "/main/" + file.ghPath;
+        }
+        return "";
+      }
+
+      function requestFullscreenEl(el) {
+        if (!el) return;
+        const fn = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen;
+        if (fn) {
+          try { fn.call(el); } catch (_) {}
+        }
+      }
+
+      function openImageModal(m) {
+        const src = getMediaSrc(m.file);
+        if (!src) {
+          triggerDownload(m);
+          return;
+        }
+        modalCard.innerHTML = "";
+        const title = document.createElement("div");
+        title.className = "modal-title";
+        title.textContent = "Фото";
+        modalCard.appendChild(title);
+
+        const img = document.createElement("img");
+        img.className = "modal-img";
+        img.src = src;
+        img.alt = m.file.name || "photo";
+        img.onclick = () => requestFullscreenEl(img);
+        modalCard.appendChild(img);
+
+        const fsBtn = document.createElement("button");
+        fsBtn.type = "button";
+        fsBtn.className = "modal-btn";
+        fsBtn.textContent = "⛶ На весь экран";
+        fsBtn.onclick = () => requestFullscreenEl(img);
+        modalCard.appendChild(fsBtn);
+
+        const dlBtn = document.createElement("button");
+        dlBtn.type = "button";
+        dlBtn.className = "modal-btn";
+        dlBtn.textContent = "⬇ Скачать как index_...";
+        dlBtn.onclick = () => {
+          closeModal();
+          triggerDownload(m);
+        };
+        modalCard.appendChild(dlBtn);
+
+        const closeBtn = document.createElement("button");
+        closeBtn.type = "button";
+        closeBtn.className = "modal-cancel";
+        closeBtn.textContent = "Закрыть";
+        closeBtn.onclick = closeModal;
+        modalCard.appendChild(closeBtn);
+
+        modalBackdrop.classList.add("open");
+      }
+
+      function openVideoModal(m) {
+        const src = getMediaSrc(m.file);
+        if (!src) {
+          triggerDownload(m);
+          return;
+        }
+        modalCard.innerHTML = "";
+        const title = document.createElement("div");
+        title.className = "modal-title";
+        title.textContent = "Видео";
+        modalCard.appendChild(title);
+
+        const vid = document.createElement("video");
+        vid.className = "modal-video";
+        vid.src = src;
+        vid.controls = true;
+        vid.autoplay = true;
+        vid.playsInline = true;
+        modalCard.appendChild(vid);
+
+        const fsBtn = document.createElement("button");
+        fsBtn.type = "button";
+        fsBtn.className = "modal-btn";
+        fsBtn.textContent = "⛶ Видео на весь экран";
+        fsBtn.onclick = () => requestFullscreenEl(vid);
+        modalCard.appendChild(fsBtn);
+
+        const dlBtn = document.createElement("button");
+        dlBtn.type = "button";
+        dlBtn.className = "modal-btn";
+        dlBtn.textContent = "⬇ Скачать как index_...";
+        dlBtn.onclick = () => {
+          closeModal();
+          triggerDownload(m);
+        };
+        modalCard.appendChild(dlBtn);
+
+        const closeBtn = document.createElement("button");
+        closeBtn.type = "button";
+        closeBtn.className = "modal-cancel";
+        closeBtn.textContent = "Закрыть";
+        closeBtn.onclick = closeModal;
+        modalCard.appendChild(closeBtn);
+
+        modalBackdrop.classList.add("open");
+      }
+
+      function triggerDownload(m) {
+        const file = m.file;
+        if (!file) return;
+        const rawName = (file.name || "file").replace(/^index[_/]/i, "");
+        const safeName = rawName.replace(/[^a-zA-Z0-9._-]/g, "_");
+        const downloadName = "index_" + safeName;
+        const src = file.previewUrl || file.dataUrl || "";
+        if (src) {
+          const a = document.createElement("a");
+          a.href = src;
+          a.download = downloadName;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          showToast("Скачано как " + downloadName);
+          return;
+        }
+        const url = file.downloadUrl || (file.ghPath && getRepoFullName().includes("/")
+          ? "https://raw.githubusercontent.com/" + getRepoFullName() + "/main/" + file.ghPath
+          : "");
+        if (url) {
+          window.open(url, "_blank", "noopener,noreferrer");
+        } else {
+          showToast("Файл доступен только в текущей сессии");
+        }
+      }
+
+      function scrollToMessage(msgId) {
+        const safeId = window.CSS && typeof window.CSS.escape === "function"
+          ? window.CSS.escape(msgId)
+          : String(msgId).replace(/[^a-zA-Z0-9_-]/g, "");
+        const el = feed.querySelector('[data-mid="' + safeId + '"]');
+        if (!el) {
+          showToast("Исходное сообщение в другой ветке или удалено");
+          return;
+        }
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+        el.classList.remove("flash");
+        void el.offsetWidth;
+        el.classList.add("flash");
+      }
+
+      function renderTicks(m) {
+        if (m.dir !== "out") return null;
+        const sp = document.createElement("span");
+        sp.className = "ticks";
+        if (m.status === "read") {
+          sp.classList.add("read");
+          sp.textContent = "✓✓";
+          sp.title = "Ответ получен";
+        } else if (m.status === "delivered") {
+          sp.classList.add("delivered");
+          sp.textContent = "✓✓";
+          sp.title = "Записано в репозиторий";
+        } else {
+          sp.classList.add("sent");
+          sp.textContent = "✓";
+          sp.title = "Локально";
+        }
+        return sp;
+      }
+
+      function renderFeed() {
+        feed.innerHTML = "";
+        const visibleMsgs = state.msgs.filter((m) => {
+          if (m.deletedForMe || state.deletedIds.has(m.id)) return false;
+          return m.room === state.room && !m.directFile;
+        });
+
+        let lastDate = "";
+        visibleMsgs.forEach((m) => {
+          const dLabel = formatDateLabel(m.tsMs);
+          if (dLabel !== lastDate) {
+            lastDate = dLabel;
+            const sep = document.createElement("div");
+            sep.className = "date-sep";
+            sep.textContent = dLabel;
+            feed.appendChild(sep);
+          }
+
+          const out = m.dir === "out";
+          const accentKey = out ? (state.room === "all" ? (m.to || "all") : state.room) : (m.sender || "ari");
+          const accentColor = getAgentColor(accentKey);
+
+          const row = document.createElement("div");
+          row.className = "msg " + (out ? "out" : "in") + (state.contextMsgId === m.id ? " selected" : "");
+          row.dataset.mid = m.id;
+
+          const bub = document.createElement("div");
+          bub.className = "bubble";
+          if (out) bub.style.borderRightColor = accentColor;
+          else bub.style.borderLeftColor = accentColor;
+
+          if (!out || state.room === "all") {
+            const meta = document.createElement("div");
+            meta.className = "meta";
+            meta.style.color = out ? accentColor : getAgentColor(m.sender);
+            if (out) {
+              const ag = AGENTS[m.to];
+              const toLabel = m.to === "all" ? "📢 Всем" : ((ag ? ag.icon + " " : "") + (ag ? ag.name : m.to));
+              meta.textContent = "Саша → " + toLabel;
+            } else {
+              meta.textContent = getSenderLabel(m.sender);
+            }
+            if (m.forwardedFrom) {
+              const pill = document.createElement("span");
+              pill.className = "tag-pill";
+              pill.textContent = "↪ переслано · " + m.forwardedFrom;
+              meta.appendChild(pill);
+            }
+            bub.appendChild(meta);
+          } else if (m.forwardedFrom) {
+            const meta = document.createElement("div");
+            meta.className = "meta";
+            meta.style.color = "var(--muted)";
+            meta.textContent = "↪ Переслано · " + m.forwardedFrom;
+            bub.appendChild(meta);
+          }
+
+          if (m.replyTo) {
+            const qBox = document.createElement("div");
+            qBox.className = "quote-box";
+            qBox.onclick = (e) => {
+              e.stopPropagation();
+              scrollToMessage(m.replyTo.id);
+            };
+
+            const qWho = document.createElement("div");
+            qWho.className = "quote-who";
+            qWho.textContent = m.replyTo.senderName;
+
+            const qTxt = document.createElement("div");
+            qTxt.className = "quote-txt";
+            qTxt.textContent = m.replyTo.text;
+
+            qBox.appendChild(qWho);
+            qBox.appendChild(qTxt);
+            bub.appendChild(qBox);
+          }
+
+          if (m.file) {
+            const mediaSrc = getMediaSrc(m.file);
+            if (!mediaSrc && m.file.mediaKey && !m.file._hydrating) {
+              m.file._hydrating = true;
+              getBlobFromIdb(m.file.mediaKey).then((blob) => {
+                m.file._hydrating = false;
+                if (blob && setPreviewUrlForFile(m.file, blob)) {
+                  renderFeed();
+                }
+              }).catch(() => { m.file._hydrating = false; });
+            }
+            if (isImageFile(m.file) && mediaSrc) {
+              const im = document.createElement("img");
+              im.className = "img-preview";
+              im.src = mediaSrc;
+              im.alt = m.file.name || "image";
+              im.onclick = (e) => {
+                e.stopPropagation();
+                openImageModal(m);
+              };
+              bub.appendChild(im);
+            } else if (isVideoFile(m.file) && mediaSrc) {
+              const vWrap = document.createElement("div");
+              vWrap.className = "video-wrap";
+              const vid = document.createElement("video");
+              vid.className = "video-preview";
+              vid.src = mediaSrc;
+              vid.controls = true;
+              vid.playsInline = true;
+              vid.preload = "metadata";
+              vid.onclick = (e) => e.stopPropagation();
+              vWrap.appendChild(vid);
+
+              const fsBtn = document.createElement("button");
+              fsBtn.type = "button";
+              fsBtn.className = "fs-btn";
+              fsBtn.textContent = "⛶ На весь экран";
+              fsBtn.onclick = (e) => {
+                e.stopPropagation();
+                openVideoModal(m);
+              };
+              vWrap.appendChild(fsBtn);
+              bub.appendChild(vWrap);
+            }
+
+            const fCard = document.createElement("div");
+            fCard.className = "file-card";
+            fCard.onclick = (e) => {
+              e.stopPropagation();
+              if (isImageFile(m.file) && mediaSrc) openImageModal(m);
+              else triggerDownload(m);
+            };
+
+            const fIc = document.createElement("span");
+            fIc.className = "file-icon";
+            fIc.textContent = fileIconByName(m.file.name);
+
+            const fDl = document.createElement("span");
+            fDl.className = "file-dl";
+            fDl.textContent = "↓ Скачать";
+
+            fCard.appendChild(fIc);
+            fCard.appendChild(fDl);
+            bub.appendChild(fCard);
+          }
+
+          if (m.text) {
+            const txt = document.createElement("div");
+            txt.className = "text selectable";
+            txt.textContent = m.text;
+            bub.appendChild(txt);
+          }
+
+          const foot = document.createElement("div");
+          foot.className = "msg-footer";
+          const tm = document.createElement("span");
+          tm.textContent = formatTimeShort(m.tsMs);
+          foot.appendChild(tm);
+          const ticksEl = renderTicks(m);
+          if (ticksEl) foot.appendChild(ticksEl);
+          bub.appendChild(foot);
+
+          attachLongPress(bub, m.id);
+
+          row.appendChild(bub);
+          feed.appendChild(row);
+        });
+
+        feed.scrollTop = feed.scrollHeight;
+      }
+
+      function attachLongPress(el, msgId) {
+        let timer = null;
+        let startX = 0;
+        let startY = 0;
+
+        const start = (x, y) => {
+          startX = x;
+          startY = y;
+          clearTimeout(timer);
+          timer = setTimeout(() => openContextMenu(msgId), 430);
+        };
+        const move = (x, y) => {
+          if (Math.hypot(x - startX, y - startY) > 12) clearTimeout(timer);
+        };
+        const cancel = () => clearTimeout(timer);
+
+        el.addEventListener("touchstart", (e) => {
+          if (e.touches.length === 1) start(e.touches[0].clientX, e.touches[0].clientY);
+        }, { passive: true });
+        el.addEventListener("touchmove", (e) => {
+          if (e.touches.length === 1) move(e.touches[0].clientX, e.touches[0].clientY);
+        }, { passive: true });
+        el.addEventListener("touchend", cancel);
+        el.addEventListener("touchcancel", cancel);
+
+        el.addEventListener("mousedown", (e) => {
+          if (e.button === 0) start(e.clientX, e.clientY);
+        });
+        el.addEventListener("mousemove", (e) => move(e.clientX, e.clientY));
+        el.addEventListener("mouseup", cancel);
+        el.addEventListener("mouseleave", cancel);
+
+        el.addEventListener("contextmenu", (e) => {
+          e.preventDefault();
+          openContextMenu(msgId);
+        });
+      }
+
+      function openContextMenu(msgId) {
+        const m = state.msgs.find((x) => x.id === msgId);
+        if (!m) return;
+        state.contextMsgId = msgId;
+        renderFeed();
+        ctxBackdrop.classList.add("open");
+      }
+
+      function closeContextMenu() {
+        ctxBackdrop.classList.remove("open");
+        state.contextMsgId = null;
+        renderFeed();
+      }
+
+      ctxBackdrop.onclick = (e) => {
+        if (e.target === ctxBackdrop) closeContextMenu();
+      };
+
+      document.getElementById("ctxReply").onclick = () => {
+        const m = state.msgs.find((x) => x.id === state.contextMsgId);
+        closeContextMenu();
+        if (!m) return;
+        setAttachment("reply", {
+          id: m.id,
+          sender: m.sender,
+          senderName: m.dir === "out" ? "Саша" : getSenderLabel(m.sender),
+          text: m.text || (m.file ? "Файл: " + m.file.name : "")
+        });
+      };
+
+      document.getElementById("ctxForward").onclick = () => {
+        const m = state.msgs.find((x) => x.id === state.contextMsgId);
+        closeContextMenu();
+        if (!m) return;
+        openForwardModal(m);
+      };
+
+      document.getElementById("ctxCopy").onclick = async () => {
+        const m = state.msgs.find((x) => x.id === state.contextMsgId);
+        closeContextMenu();
+        if (!m) return;
+        const payload = m.text || (m.file && m.file.name) || "";
+        try {
+          await navigator.clipboard.writeText(payload);
+          showToast("Скопировано");
+        } catch (_) {
+          const ta = document.createElement("textarea");
+          ta.value = payload;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          document.body.removeChild(ta);
+          showToast("Скопировано");
+        }
+      };
+
+      document.getElementById("ctxDelete").onclick = () => {
+        const m = state.msgs.find((x) => x.id === state.contextMsgId);
+        closeContextMenu();
+        if (!m) return;
+        openDeleteModal(m);
+      };
+
+      function openForwardModal(m) {
+        modalCard.innerHTML = "";
+        const title = document.createElement("div");
+        title.className = "modal-title";
+        title.textContent = "Переслать сообщение в окно:";
+        modalCard.appendChild(title);
+
+        const sub = document.createElement("div");
+        sub.className = "modal-sub";
+        const preview = m.text || (m.file ? "📎 " + m.file.name : "");
+        sub.textContent = preview.length > 90 ? preview.slice(0, 90) + "…" : preview;
+        modalCard.appendChild(sub);
+
+        ROOM_ORDER.forEach((rk) => {
+          const rm = ROOMS[rk];
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "modal-btn";
+          btn.innerHTML = "<span>" + rm.icon + " " + rm.title + '</span><span style="color:' + rm.color + ';font-weight:800">→</span>';
+          btn.onclick = () => {
+            closeModal();
+            dispatchMessage(m.text, {
+              targetRoom: rk,
+              forwardedFrom: m.dir === "out" ? "Саша" : getSenderLabel(m.sender),
+              file: sanitizeFileForStorage(m.file)
+            });
+            if (state.room !== rk) switchRoom(rk);
+            showToast("Переслано в «" + rm.title + "»");
+          };
+          modalCard.appendChild(btn);
+        });
+
+        const cancel = document.createElement("button");
+        cancel.type = "button";
+        cancel.className = "modal-cancel";
+        cancel.textContent = "Отмена";
+        cancel.onclick = closeModal;
+        modalCard.appendChild(cancel);
+
+        modalBackdrop.classList.add("open");
+      }
+
+      function openDeleteModal(m) {
+        modalCard.innerHTML = "";
+        const title = document.createElement("div");
+        title.className = "modal-title";
+        title.textContent = "Удалить сообщение?";
+        modalCard.appendChild(title);
+
+        const sub = document.createElement("div");
+        sub.className = "modal-sub";
+        sub.textContent = "Убрать сообщение из ленты у себя:";
+        modalCard.appendChild(sub);
+
+        const delMeBtn = document.createElement("button");
+        delMeBtn.type = "button";
+        delMeBtn.className = "modal-btn danger";
+        delMeBtn.textContent = "Удалить у меня";
+        delMeBtn.onclick = () => {
+          m.deletedForMe = true;
+          state.deletedIds.add(m.id);
+          saveState();
+          closeModal();
+          renderFeed();
+          showToast("Удалено у тебя");
+        };
+        modalCard.appendChild(delMeBtn);
+
+        const cancel = document.createElement("button");
+        cancel.type = "button";
+        cancel.className = "modal-cancel";
+        cancel.textContent = "Отмена";
+        cancel.onclick = closeModal;
+        modalCard.appendChild(cancel);
+
+        modalBackdrop.classList.add("open");
+      }
+
+      function closeModal() {
+        modalBackdrop.classList.remove("open");
+        modalCard.innerHTML = "";
+      }
+
+      modalBackdrop.onclick = (e) => {
+        if (e.target === modalBackdrop) closeModal();
+      };
+
+      function toBase64Utf8(str) {
+        const bytes = new TextEncoder().encode(str);
+        let bin = "";
+        const chunk = 0x8000;
+        for (let i = 0; i < bytes.length; i += chunk) {
+          bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+        }
+        return btoa(bin);
+      }
+
+      function fromBase64Utf8(b64) {
+        const clean = String(b64 || "").replace(/\s+/g, "");
+        const bin = atob(clean);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return new TextDecoder().decode(bytes);
+      }
+
+      function sanitizeFileName(name) {
+        return (name || "file").replace(/[^a-zA-Z0-9._-]/g, "_");
+      }
+
+      function encodeGhPath(path) {
+        return String(path || "")
+          .split("/")
+          .filter(Boolean)
+          .map(encodeURIComponent)
+          .join("/");
+      }
+
+      function buildGhContentsUrl(repo, path) {
+        const parts = String(repo || "").trim().split("/");
+        if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
+        return "https://api.github.com/repos/" +
+          encodeURIComponent(parts[0]) + "/" +
+          encodeURIComponent(parts[1]) + "/contents/" +
+          encodeGhPath(path);
+      }
+
+      async function ensureBase64ForUpload(fileObj) {
+        if (!fileObj) return "";
+        if (fileObj.base64) return fileObj.base64;
+        if (fileObj.dataUrl && fileObj.dataUrl.includes(",")) {
+          const b64 = fileObj.dataUrl.split(",")[1];
+          if (b64) {
+            fileObj.base64 = b64;
+            return b64;
+          }
+        }
+        if (fileObj.mediaKey) {
+          const blob = await getBlobFromIdb(fileObj.mediaKey);
+          if (blob && blob.size <= 3500000 && typeof blob.arrayBuffer === "function") {
+            const buf = await blob.arrayBuffer();
+            const b64 = arrayBufferToBase64(buf);
+            fileObj.base64 = b64;
+            return b64;
+          }
+        }
+        return "";
+      }
+
+      async function getGhFileJson(path, headers) {
+        const url = buildGhContentsUrl(getRepoFullName(), path);
+        if (!url) throw new Error("Invalid repo");
+        const r = await fetch(url, {
+          headers,
+          cache: "no-store"
+        });
+        if (r.status === 404) return { exists: false, sha: null, arr: [] };
+        if (!r.ok) throw new Error("GH GET " + r.status);
+        const info = await r.json();
+        const rawText = info.content ? fromBase64Utf8(info.content) : "[]";
+        const parsed = safeParse(rawText, []);
+        return {
+          exists: true,
+          sha: info.sha || null,
+          arr: Array.isArray(parsed) ? parsed : []
+        };
+      }
+
+      async function pushGhMessage(m) {
+        if (!state.token || !buildGhContentsUrl(getRepoFullName(), "messages/general.json")) return;
+        const headers = {
+          Authorization: "Bearer " + state.token,
+          "Content-Type": "application/json"
+        };
+
+        let attachmentGhPath = m.file && m.file.ghPath ? m.file.ghPath : null;
+        if (m.file && !attachmentGhPath) {
+          const b64 = await ensureBase64ForUpload(m.file);
+          if (b64) {
+            const stamp = new Date(m.tsMs).toISOString().replace(/[:.]/g, "-");
+            const safeName = sanitizeFileName(m.file.name);
+            const filePath = "messages/attachments/" + stamp + "_" + safeName;
+            const fUrl = buildGhContentsUrl(getRepoFullName(), filePath);
+            if (fUrl) {
+              try {
+                const fRes = await fetch(fUrl, {
+                  method: "PUT",
+                  headers,
+                  body: JSON.stringify({
+                    message: "attach(" + safeName + ")",
+                    content: b64
+                  })
+                });
+                if (fRes.ok) {
+                  const fData = await fRes.json();
+                  attachmentGhPath = (fData && fData.content && fData.content.path) || filePath;
+                  m.file.ghPath = attachmentGhPath;
+                  m.file.downloadUrl = (fData && fData.content && fData.content.download_url) || null;
+                }
+              } catch (_) {}
+            }
+          }
+        }
+
+        const targetJsonPath = m.room === "all"
+          ? "messages/general.json"
+          : "messages/direct/sasha_" + m.room + ".json";
+        const targetUrl = buildGhContentsUrl(getRepoFullName(), targetJsonPath);
+        if (!targetUrl) return;
+
+        for (let attempt = 0; attempt < 3; attempt++) {
+          try {
+            const current = await getGhFileJson(targetJsonPath, headers);
+            const nextId = current.arr.reduce((mx, item) => Math.max(mx, Number(item && item.id) || 0), 0) + 1;
+            const toLabel = m.to === "all" ? "Всем" : (AGENTS[m.to] ? AGENTS[m.to].short : m.to);
+            const attachmentNote = attachmentGhPath
+              ? "\n[Вложение: messages/attachments/" + attachmentGhPath.split("/").pop() + "]"
+              : "";
+            const fullText = (m.text || (m.file ? "[Файл: " + (m.file.name || "file") + "]" : "")) + attachmentNote;
+
+            const record = {
+              id: nextId,
+              time: new Date(m.tsMs).toISOString(),
+              from: "Саша",
+              to: toLabel,
+              status: "ждет_ответа",
+              text: fullText
+            };
+
+            current.arr.push(record);
+            const body = {
+              message: "msg(Саша -> " + toLabel + ")",
+              content: toBase64Utf8(JSON.stringify(current.arr, null, 2) + "\n")
+            };
+            if (current.sha) body.sha = current.sha;
+
+            const putRes = await fetch(targetUrl, {
+              method: "PUT",
+              headers,
+              body: JSON.stringify(body)
+            });
+
+            if (putRes.status === 409) continue;
+            if (putRes.ok) {
+              const putData = await putRes.json();
+              if (putData && putData.content && putData.content.sha) {
+                state.fileShas[targetJsonPath] = putData.content.sha;
+              }
+              m.ghPath = targetJsonPath;
+              if (m.status === "sent") m.status = "delivered";
+              saveState();
+              renderFeed();
+            }
+            break;
+          } catch (_) {
+            break;
+          }
+        }
+      }
+
+      function dispatchMessage(rawText, opts = {}) {
+        const text = (rawText || "").trim();
+        const fileObj = opts.file !== undefined ? opts.file : (state.attachedFile ? { ...state.attachedFile } : null);
+        if (!text && !fileObj) return;
+
+        const targetRoom = opts.targetRoom || state.room;
+        const toAgent = targetRoom === "all" ? state.target : targetRoom;
+        const tsMs = Date.now();
+        const replySnapshot = state.replyTo ? { ...state.replyTo } : null;
+        const fwdSnapshot = opts.forwardedFrom || (state.forwardMsg ? (state.forwardMsg.dir === "out" ? "Саша" : getSenderLabel(state.forwardMsg.sender)) : null);
+
+        const m = {
+          id: "m-" + tsMs + "-" + Math.random().toString(36).slice(2, 6),
+          room: targetRoom,
+          dir: "out",
+          sender: "sasha",
+          to: toAgent,
+          text,
+          file: fileObj,
+          tsMs,
+          status: "sent",
+          replyTo: replySnapshot,
+          forwardedFrom: fwdSnapshot,
+          ghPath: null,
+          deletedForMe: false
+        };
+
+        state.msgs.push(m);
+        clearAttachment();
+        saveState();
+        renderFeed();
+        bloopSend();
+        pushGhMessage(m);
+      }
+
+      function sendFromComposer() {
+        const t = inp.value.trim();
+        if (state.forwardMsg && !t) {
+          const fText = state.forwardMsg.text;
+          const fFrom = state.forwardMsg.dir === "out" ? "Саша" : getSenderLabel(state.forwardMsg.sender);
+          dispatchMessage(fText, { forwardedFrom: fFrom });
+          return;
+        }
+        if (!t && !state.attachedFile) return;
+        dispatchMessage(t);
+        inp.value = "";
+        inp.style.height = "50px";
+        persistDraftToSession();
+      }
+
+      function extractAttachmentFromText(rawText) {
+        const txt = String(rawText || "");
+        const match = txt.match(/\[Вложение:\s*(messages\/attachments\/[^\]]+)\]/i);
+        if (!match) return { cleanText: txt.trim(), file: null };
+        const ghPath = match[1].trim();
+        const cleanText = txt.replace(match[0], "").trim();
+        const name = ghPath.split("/").pop() || "file";
+        const rawUrl = buildGhContentsUrl(getRepoFullName(), ghPath);
+        const parts = String(getRepoFullName() || "").trim().split("/");
+        const downloadUrl = (rawUrl && parts.length === 2)
+          ? "https://raw.githubusercontent.com/" + encodeURIComponent(parts[0]) + "/" + encodeURIComponent(parts[1]) + "/main/" + encodeGhPath(ghPath)
+          : null;
+        return {
+          cleanText,
+          file: { name, size: 0, ghPath, downloadUrl }
+        };
+      }
+
+      function markOutgoingAsRead(roomKey, senderKey, tsMs) {
+        let changed = false;
+        state.msgs.forEach((m) => {
+          if (m.dir !== "out" || m.status === "read" || m.deletedForMe) return;
+          if (m.room === roomKey && (m.to === senderKey || m.to === "all" || m.room === senderKey) && m.tsMs <= tsMs + 5000) {
+            m.status = "read";
+            changed = true;
+          }
+        });
+        return changed;
+      }
+
+      function getTrackedPaths() {
+        const paths = [
+          { path: "messages/general.json", room: "all", directFile: null }
+        ];
+        Object.keys(AGENTS).forEach((ak) => {
+          paths.push({ path: "messages/direct/sasha_" + ak + ".json", room: ak, directFile: null });
+        });
+        return paths;
+      }
+
+      async function syncCatalog(alertNew = true, manual = false) {
+        if (!buildGhContentsUrl(getRepoFullName(), "messages/general.json")) {
+          if (manual) showToast("Укажи Owner и Repository в настройках");
+          return;
+        }
+        if (state.syncInFlight) return;
+        state.syncInFlight = true;
+        try {
+          const headers = {};
+          if (state.token) headers.Authorization = "Bearer " + state.token;
+
+          const targetsList = getTrackedPaths();
+          let anyDelivered = false;
+          state.msgs.forEach((m) => {
+            if (m.dir === "out" && m.status === "sent") {
+              m.status = "delivered";
+              anyDelivered = true;
+            }
+          });
+
+          let newNonSashaCount = 0;
+          let readUpdated = false;
+          let anyShaChanged = false;
+
+          for (const item of targetsList) {
+            const url = buildGhContentsUrl(getRepoFullName(), item.path);
+            if (!url) continue;
+            const r = await fetch(url, {
+              headers,
+              cache: "no-store"
+            });
+            if (!r.ok) continue;
+            const info = await r.json();
+            if (!info.sha) continue;
+
+            const prevSha = state.fileShas[item.path];
+            if (prevSha === info.sha) continue;
+
+            state.fileShas[item.path] = info.sha;
+            anyShaChanged = true;
+
+            const rawText = info.content ? fromBase64Utf8(info.content) : "[]";
+            const arr = safeParse(rawText, []);
+            if (!Array.isArray(arr)) continue;
+
+            // Baseline old/previously unseen files without treating their history as new.
+            const previousCount = Number.isInteger(state.fileCounts[item.path])
+              ? state.fileCounts[item.path]
+              : arr.length;
+
+            arr.forEach((entry, idx) => {
+              if (!entry || typeof entry !== "object") return;
+              const senderKey = normalizeAgentKey(entry.from);
+              if (senderKey === "sasha") return;
+
+              const eid = entry.id !== undefined ? entry.id : idx;
+              const msgId = "ghjson-" + item.path + "-" + eid + "-" + String(entry.time || "");
+              if (state.deletedIds.has(msgId)) return;
+              if (state.msgs.some((x) => x.id === msgId)) return;
+
+              const parsedTime = entry.time ? Date.parse(entry.time) : Date.now();
+              const tsMs = Number.isFinite(parsedTime) ? parsedTime : Date.now();
+              const att = extractAttachmentFromText(entry.text || "");
+
+              state.msgs.push({
+                id: msgId,
+                room: item.room,
+                directFile: item.directFile,
+                dir: "in",
+                sender: senderKey,
+                to: normalizeAgentKey(entry.to),
+                text: att.cleanText,
+                file: att.file,
+                tsMs,
+                replyTo: null,
+                forwardedFrom: null,
+                ghPath: item.path,
+                deletedForMe: false
+              });
+
+              const isNewEntry = idx >= previousCount;
+              if (isNewEntry) newNonSashaCount++;
+              if (isNewEntry && state.room !== item.room) {
+                state.unread[item.room] = (state.unread[item.room] || 0) + 1;
+              }
+              if (isNewEntry && markOutgoingAsRead(item.room, senderKey, tsMs)) {
+                readUpdated = true;
+              }
+            });
+            state.fileCounts[item.path] = arr.length;
+          }
+
+          if (anyDelivered || anyShaChanged || readUpdated) {
+            saveState();
+            renderRoomsBar();
+            renderFeed();
+            if (newNonSashaCount > 0 && alertNew) alertIn();
+            if (manual && newNonSashaCount === 0) showToast("Новых сообщений нет");
+          } else if (manual) {
+            showToast("Синхронизировано");
+          }
+        } catch (_) {
+          if (manual) showToast("Ошибка сети при опросе репозитория");
+        } finally {
+          state.syncInFlight = false;
+        }
+      }
+
+      document.getElementById("sendBtn").onclick = sendFromComposer;
+      inp.onkeydown = (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          sendFromComposer();
+        }
+      };
+      inp.oninput = () => {
+        inp.style.height = "50px";
+        inp.style.height = Math.min(136, inp.scrollHeight) + "px";
+        persistDraftToSession();
+      };
+
+      document.getElementById("cfgBtn").onclick = () => drawer.classList.toggle("open");
+
+      volRange.value = state.vol;
+      volVal.textContent = state.vol + "%";
+      volRange.oninput = () => {
+        state.vol = Number(volRange.value);
+        volVal.textContent = state.vol + "%";
+        safeSetItem(localStorage, "acr_vol", String(state.vol));
+      };
+
+      bloopVolRange.value = state.bloopVol;
+      bloopVolVal.textContent = state.bloopVol + "%";
+      bloopVolRange.oninput = () => {
+        state.bloopVol = Number(bloopVolRange.value);
+        bloopVolVal.textContent = state.bloopVol + "%";
+        safeSetItem(localStorage, "acr_bloop_vol", String(state.bloopVol));
+      };
+      bloopVolRange.onchange = () => {
+        if (state.bloopEnabled) bloopSend();
+      };
+
+      function refreshBloopBtn() {
+        bloopToggle.textContent = state.bloopEnabled ? "Вкл" : "Выкл";
+      }
+      refreshBloopBtn();
+      bloopToggle.onclick = () => {
+        state.bloopEnabled = !state.bloopEnabled;
+        safeSetItem(localStorage, "acr_bloop", state.bloopEnabled ? "1" : "0");
+        refreshBloopBtn();
+        if (state.bloopEnabled) bloopSend();
+      };
+
+      const ownerInp = document.getElementById("ownerInp");
+      ownerInp.value = state.owner;
+      repoInp.value = state.repoName;
+      document.getElementById("saveRepo").onclick = () => {
+        const owner = ownerInp.value.trim();
+        const repoName = repoInp.value.trim();
+        if (!owner || !repoName || owner.includes("/") || repoName.includes("/")) {
+          showToast("Укажи Owner и Repository отдельно");
+          return;
+        }
+        state.owner = owner;
+        state.repoName = repoName;
+        safeSetItem(localStorage, "acr_owner", state.owner);
+        safeSetItem(localStorage, "acr_repo_name", state.repoName);
+        safeSetItem(localStorage, "acr_repo", getRepoFullName());
+        state.fileShas = {};
+        saveState();
+        showToast("Owner и Repository сохранены");
+        syncCatalog(false, true);
+      };
+
+      tokInp.value = state.token;
+      document.getElementById("saveTok").onclick = () => {
+        state.token = tokInp.value.trim();
+        safeSetItem(localStorage, "acr_token", state.token);
+        showToast("Токен сохранён");
+      };
+
+      document.getElementById("syncBtn").onclick = () => syncCatalog(false, true);
+
+      const muteBtn = document.getElementById("muteBtn");
+      function refreshMuteBtn() {
+        if (!muteBtn) return;
+        if (state.soundEnabled) {
+          muteBtn.innerHTML = '<span class="bell-wrap">🔔</span>';
+        } else {
+          muteBtn.innerHTML = '<span class="bell-wrap">🔔<svg class="bell-slash" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.2" fill="none" stroke="#ef4444" stroke-width="2.2"/><line x1="5.2" y1="18.8" x2="18.8" y2="5.2" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round"/></svg></span>';
+        }
+      }
+      refreshMuteBtn();
+      muteBtn.onclick = () => {
+        state.soundEnabled = !state.soundEnabled;
+        safeSetItem(localStorage, "acr_sound_on", state.soundEnabled ? "1" : "0");
+        refreshMuteBtn();
+        showToast(state.soundEnabled ? "Звук включён" : "Звук выключен");
+        if (state.soundEnabled) bloopSend();
+      };
+
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) {
+          syncCatalog(true, false);
+        }
+      });
+
+      (async () => {
+        await restoreDraftFromSession();
+        await refreshLiveMediaUrls();
+        switchRoom(state.room);
+        syncCatalog(false, false);
+      })();
+      setInterval(() => {
+        if (!document.hidden) syncCatalog(true, false);
+      }, 6000);
+    })();
+  </script>
+</body>
+</html>
