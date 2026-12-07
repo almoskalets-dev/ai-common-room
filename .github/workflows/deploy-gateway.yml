@@ -33,7 +33,7 @@ jobs:
               -X POST "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database" \
               -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
               -H "Content-Type: application/json" \
-              --data '{"name":"common-room-gate"}')"
+              --data '{"name":"common-room-gate","jurisdiction":"eu"}')"
             db_id="$(printf '%s' "$created" | jq -r '.result.uuid // empty')"
           fi
 
