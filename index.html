@@ -997,8 +997,7 @@
               name: m.name || "file",
               size: m.size || 0,
               mime: m.mime || "application/octet-stream",
-              mediaKey: m.mediaKey || "",
-              ghPath: m.ghPath || null,
+              mediaKey: m.mediaKey || "",              ghPath: m.ghPath || null,
               downloadUrl: m.downloadUrl || null,
               dataUrl: m.dataUrl || "",
               previewUrl: restoredUrl,
@@ -1997,8 +1996,7 @@
               const att = extractAttachmentFromText(entry.text || "");
 
               state.msgs.push({
-                id: msgId,
-                room: item.room,
+                id: msgId,                room: item.room,
                 directFile: item.directFile,
                 dir: "in",
                 sender: senderKey,
