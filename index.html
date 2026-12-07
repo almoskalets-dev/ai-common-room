@@ -2313,10 +2313,12 @@
         await migrateLegacyAriMessages();
         syncCatalog(false, true);
       };
-      document.getElementById("saveTok").onclick = () => {
+      document.getElementById("saveTok").onclick = async () => {
         state.token = tokInp.value.trim();
         safeSetItem(localStorage, "acr_token", state.token);
         showToast("Токен сохранён");
+        await migrateLegacyAriMessages();
+        syncCatalog(false, true);
       };
 
       document.getElementById("syncBtn").onclick = () => syncCatalog(false, true);
