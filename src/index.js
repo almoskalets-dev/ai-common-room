@@ -96,7 +96,7 @@ export default {
       const id = "ari-" + sendMatch[2];
       const createdAt = new Date().toISOString();
       const write = await env.DB.prepare(
-        "INSERT INTO messages (id, created_at, from_name, to_name, text, read_at) VALUES (?, ?, 'Ари', 'Саша', ?, ?, NULL) ON CONFLICT(id) DO NOTHING"
+        "INSERT INTO messages (id, created_at, from_name, to_name, room, text, read_at) VALUES (?, ?, 'Ари', 'Саша', ?, ?, NULL) ON CONFLICT(id) DO NOTHING"
       ).bind(id, createdAt, String(url.searchParams.get("room") || "all").toLowerCase() === "ari" ? "ari" : "all", text).run();
       const row = await env.DB.prepare(
         "SELECT id, created_at AS time, from_name AS 'from', to_name AS 'to', room, text, read_at FROM messages WHERE id = ?"
