@@ -1,0 +1,45 @@
+name: Backup messages and memory
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: common-room-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Copy messages and memory into timestamped backup
+        shell: bash
+        run: |
+          set -euo pipefail
+          STAMP="$(date -u +'%Y-%m-%d_%H-%M')"
+          BACKUP_DIR="backups/$STAMP"
+          mkdir -p "$BACKUP_DIR"
+          cp -a messages memory "$BACKUP_DIR/"
+
+      - name: Commit backup
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backups/
+          if git diff --cached --quiet; then
+            echo "No backup changes to commit."
+            exit 0
+          fi
+          git commit -m "chore: backup messages and memory"
+          git push
