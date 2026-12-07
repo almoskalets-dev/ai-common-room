@@ -93,13 +93,13 @@ export default {
       }
       const id = "ari-" + sendMatch[2];
       const createdAt = new Date().toISOString();
-      await env.DB.prepare(
+      const write = await env.DB.prepare(
         "INSERT INTO messages (id, created_at, from_name, to_name, text, read_at) VALUES (?, ?, 'Ари', 'Саша', ?, NULL) ON CONFLICT(id) DO NOTHING"
       ).bind(id, createdAt, text).run();
       const row = await env.DB.prepare(
         "SELECT id, created_at AS time, from_name AS 'from', to_name AS 'to', text, read_at FROM messages WHERE id = ?"
       ).bind(id).first();
-      return json({ ok: true, message: row, duplicate: row?.created_at !== createdAt }, 200, headers["access-control-allow-origin"]);
+      return json({ ok: true, message: row, duplicate: (write.meta?.changes ?? 0) === 0 }, 200, headers["access-control-allow-origin"]);
     }
 
     const inboxMatch = url.pathname.match(/^\/v1\/ari\/inbox\/([^/]+)$/);
