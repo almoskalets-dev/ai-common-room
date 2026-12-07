@@ -1,0 +1,1 @@
+See the deployment and API contract for the Common Room Gate in this document. The Worker source is in `src/index.js`, the D1 schema is in `migrations/0001_init.sql`, and Wrangler configuration is in `wrangler.toml`.
