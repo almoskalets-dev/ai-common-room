@@ -2026,7 +2026,10 @@
               item.text === String(entry.text || "") &&
               Math.abs((item.tsMs || 0) - tsMs) < 10000
             );
-            if (existing) existing.id = id;
+            if (existing) {
+              existing.id = id;
+              changed = true;
+            }
           }
           if (!existing) {
             state.msgs.push({
