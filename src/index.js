@@ -1,0 +1,107 @@
+const JSON_HEADERS = {
+  "content-type": "application/json; charset=utf-8",
+  "cache-control": "no-store, no-cache, must-revalidate",
+  "x-content-type-options": "nosniff",
+};
+
+export function json(data, status = 200, origin = "*") {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { ...JSON_HEADERS, "access-control-allow-origin": origin, "vary": "Origin" },
+  });
+}
+
+export function normalizeRecipient(value) {
+  return String(value || "").trim().toLocaleLowerCase("ru");
+}
+
+function corsHeaders(origin, allowedOrigin) {
+  const permitted = origin && origin === allowedOrigin ? origin : allowedOrigin;
+  return {
+    "access-control-allow-origin": permitted || "null",
+    "access-control-allow-methods": "GET, POST, OPTIONS",
+    "access-control-allow-headers": "Authorization, Content-Type",
+    "access-control-max-age": "86400",
+    "vary": "Origin",
+  };
+}
+
+function authorized(request, expected) {
+  const header = request.headers.get("authorization") || "";
+  return Boolean(expected) && header === `Bearer ${expected}`;
+}
+
+function safeMessage(input) {
+  if (!input || typeof input !== "object") return null;
+  const from = String(input.from || "").trim().slice(0, 80);
+  const to = String(input.to || "").trim().slice(0, 80);
+  const text = String(input.text || "").trim();
+  if (!from || !to || !text || text.length > 8000) return null;
+  return { from, to, text };
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const origin = request.headers.get("origin") || "";
+    const headers = corsHeaders(origin, env.ALLOWED_ORIGIN);
+
+    if (request.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers });
+    }
+
+    if (url.pathname === "/health" && request.method === "GET") {
+      return json({ ok: true, service: "common-room-gate", storage: "D1" }, 200, headers["access-control-allow-origin"]);
+    }
+
+    if (!env.DB) return json({ error: "storage_unavailable" }, 503, headers["access-control-allow-origin"]);
+
+    if (url.pathname === "/v1/messages" && request.method === "POST") {
+      if (!authorized(request, env.SITE_API_KEY)) {
+        return json({ error: "unauthorized" }, 401, headers["access-control-allow-origin"]);
+      }
+      let input;
+      try { input = await request.json(); } catch { return json({ error: "invalid_json" }, 400, headers["access-control-allow-origin"]); }
+      const message = safeMessage(input);
+      if (!message) return json({ error: "invalid_message", limits: { text: 8000 } }, 400, headers["access-control-allow-origin"]);
+      const id = crypto.randomUUID();
+      const createdAt = new Date().toISOString();
+      await env.DB.prepare(
+        "INSERT INTO messages (id, created_at, from_name, to_name, text, read_at) VALUES (?, ?, ?, ?, ?, NULL)"
+      ).bind(id, createdAt, message.from, message.to, message.text).run();
+      return json({ ok: true, message: { id, time: createdAt, from: message.from, to: message.to, text: message.text, read_at: null } }, 201, headers["access-control-allow-origin"]);
+    }
+
+    if (url.pathname === "/v1/status" && request.method === "GET") {
+      if (!authorized(request, env.SITE_API_KEY)) {
+        return json({ error: "unauthorized" }, 401, headers["access-control-allow-origin"]);
+      }
+      const result = await env.DB.prepare(
+        "SELECT id, created_at AS time, from_name AS 'from', to_name AS 'to', text, read_at FROM messages ORDER BY created_at DESC LIMIT 200"
+      ).all();
+      return json({ ok: true, messages: result.results || [] }, 200, headers["access-control-allow-origin"]);
+    }
+
+    const inboxMatch = url.pathname.match(/^\/v1\/ari\/inbox\/([^/]+)$/);
+    if (inboxMatch && request.method === "GET") {
+      if (!env.ARI_READ_KEY || inboxMatch[1] !== env.ARI_READ_KEY) {
+        return json({ error: "not_found" }, 404, headers["access-control-allow-origin"]);
+      }
+      const readAt = new Date().toISOString();
+      const result = await env.DB.prepare(
+        "UPDATE messages SET read_at = ? WHERE id IN (SELECT id FROM messages WHERE read_at IS NULL AND lower(to_name) IN ('ari', 'ари') ORDER BY created_at LIMIT 100) RETURNING id, created_at AS time, from_name AS 'from', to_name AS 'to', text, read_at"
+      ).bind(readAt).all();
+      return json({
+        ok: true,
+        reader: "Ари",
+        read_at: readAt,
+        count: (result.results || []).length,
+        messages: result.results || [],
+      }, 200, headers["access-control-allow-origin"]);
+    }
+
+    return json({ error: "not_found" }, 404, headers["access-control-allow-origin"]);
+  },
+};
+
+export { safeMessage };
