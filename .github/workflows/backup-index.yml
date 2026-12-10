@@ -1,0 +1,92 @@
+name: backup-index-html
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/backup-index.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Build, encrypt and verify backup
+        env:
+          BACKUP_PASSWORD: ${{ secrets.BACKUP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if git ls-files --error-unmatch backups/prototype-preservation/index.html.zip.enc >/dev/null 2>&1; then
+            echo "Backup already exists, skipping."
+            exit 0
+          fi
+          if [ -z "${BACKUP_PASSWORD:-}" ]; then
+            echo "BACKUP_PASSWORD secret is empty"
+            exit 1
+          fi
+          SRC="index.html"
+          HEAD_SHA=$(git rev-parse HEAD)
+          BLOB_SHA=$(git hash-object "$SRC")
+          SHA256=$(sha256sum "$SRC" | awk '{print $1}')
+          TMP=$(mktemp -d)
+          cp "$SRC" "$TMP/index.html"
+          ( cd "$TMP" && zip -X -q index.html.zip index.html )
+          mkdir -p backups/prototype-preservation
+          openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -in "$TMP/index.html.zip" -out backups/prototype-preservation/index.html.zip.enc -pass env:BACKUP_PASSWORD
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in backups/prototype-preservation/index.html.zip.enc -out "$TMP/dec.zip" -pass env:BACKUP_PASSWORD
+          unzip -t "$TMP/dec.zip" >/dev/null
+          ( cd "$TMP" && unzip -o -q dec.zip -d out )
+          cmp "$SRC" "$TMP/out/index.html"
+          SHA256_R=$(sha256sum "$TMP/out/index.html" | awk '{print $1}')
+          BLOB_R=$(git hash-object "$TMP/out/index.html")
+          [ "$SHA256" = "$SHA256_R" ]
+          [ "$BLOB_SHA" = "$BLOB_R" ]
+          CREATED=$(TZ=Europe/Kyiv date '+%Y-%m-%d %H:%M:%S %Z')
+          cat > backups/prototype-preservation/README.txt <<EOF
+          Common Room — резервная копия index.html
+          ========================================
+
+          Источник: almoskalets-dev/ai-common-room, ветка main, путь /index.html
+          HEAD коммит: $HEAD_SHA
+          Git blob SHA-1 исходника: $BLOB_SHA
+          SHA-256 исходника: $SHA256
+          Дата создания (Europe/Kyiv): $CREATED
+
+          Архив: backups/prototype-preservation/index.html.zip.enc
+          Содержимое: только index.html
+
+          Шифрование: AES-256-CBC, OpenSSL, PBKDF2, 600000 итераций, случайная соль.
+          Пароль хранится в GitHub Actions Secret BACKUP_PASSWORD и в репозитории отсутствует.
+
+          Расшифровка:
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in index.html.zip.enc -out index.html.zip -pass pass:'ВАШ_ПАРОЛЬ'
+            unzip index.html.zip
+
+          Проверка после восстановления:
+            sha256sum index.html        # ожидается $SHA256
+            git hash-object index.html  # ожидается $BLOB_SHA
+          EOF
+          if [ "$(git rev-parse HEAD)" != "$HEAD_SHA" ]; then
+            echo "HEAD changed during run"
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backups/prototype-preservation/index.html.zip.enc backups/prototype-preservation/README.txt
+          git commit -m "chore: encrypted preservation backup of index.html"
+          git push origin HEAD:main
+          {
+            echo "Backup created."
+            echo "HEAD before: $HEAD_SHA"
+            echo "Git blob SHA-1: $BLOB_SHA"
+            echo "SHA-256: $SHA256"
+            echo "Backup commit: $(git rev-parse HEAD)"
+          } >> "$GITHUB_STEP_SUMMARY"
