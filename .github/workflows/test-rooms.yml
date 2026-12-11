@@ -10,14 +10,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - run: sleep 35
       - run: |
           : > diag.txt
           for r in all ari jemka nori gemini; do
-            code=$(curl -sS -o body.txt -w '%{http_code}' -X POST "https://common-room-gate.al-moskalets.workers.dev/v1/messages" -H "Authorization: Bearer cr7f3k9q2m8x4v6b1n5z0p" -H "Content-Type: application/json" --data "{\"from\":\"Саша\",\"to\":\"$r\",\"room\":\"$r\",\"text\":\"final check $r\"}")
-            echo "$r $code $(cat body.txt)" >> diag.txt
+            m=$(curl -sS -o /dev/null -w '%{http_code}' -X POST "https://common-room-gate.al-moskalets.workers.dev/v1/messages" -H "Authorization: Bearer cr7f3k9q2m8x4v6b1n5z0p" -H "Content-Type: application/json" --data "{\"from\":\"Саша\",\"to\":\"$r\",\"room\":\"$r\",\"text\":\"ws check $r\"}")
+            w=$(curl -sS -o /dev/null -w '%{http_code}' -X POST "https://common-room-gate.al-moskalets.workers.dev/v1/ws-ticket" -H "Authorization: Bearer cr7f3k9q2m8x4v6b1n5z0p" -H "Content-Type: application/json" --data "{\"room\":\"$r\"}")
+            echo "$r message=$m ws_ticket=$w" >> diag.txt
           done
           git config user.name github-actions
           git config user.email github-actions@github.com
           git add diag.txt
-          git commit -m 'Final room check' || exit 0
+          git commit -m 'Realtime room check' || exit 0
           git push
