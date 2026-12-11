@@ -1,0 +1,30 @@
+name: Enable realtime client
+on:
+  push:
+    paths:
+      - '.github/workflows/enable-realtime-client.yml'
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Insert realtime client
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path('index.html')
+          html = path.read_text()
+          tag = '  <script src="./realtime-client.js"></script>\n'
+          if 'realtime-client.js' not in html:
+              html = html.replace('</head>', tag + '</head>', 1)
+          path.write_text(html)
+          PY
+      - name: Commit client change
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add index.html
+          git commit -m 'Load realtime WebSocket client' || exit 0
+          git push
