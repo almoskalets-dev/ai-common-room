@@ -1,0 +1,26 @@
+name: Dump save function
+
+on:
+  push:
+    paths:
+      - '.github/workflows/dump-save.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract lines
+        run: |
+          sed -n '1840,1960p' index.html > debug-save.txt
+      - name: Commit
+        run: |
+          git config user.name "dump-bot"
+          git config user.email "dump@example.com"
+          git add debug-save.txt
+          git commit -m "Dump save function" || true
+          git push || true
