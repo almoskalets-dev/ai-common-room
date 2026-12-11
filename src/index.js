@@ -4,7 +4,7 @@ const JSON_HEADERS = {
   "x-content-type-options": "nosniff",
 };
 
-const ALLOWED_ROOMS = new Set(["all", "ari"]);
+const ALLOWED_ROOMS = new Set(["all", "ari", "jemka", "nori", "gemini"]);
 const SYNC_PAGE_SIZE = 80;
 const SQL_BIND_BATCH_SIZE = 80;
 const TICKET_TTL_SECONDS = 60;
@@ -213,8 +213,6 @@ export default {
         body: JSON.stringify({ room: consumed.room }),
       });
       if (!initialized.ok) return json({ error: "realtime_initialization_failed" }, 503, responseOrigin);
-      // Forward the original Upgrade request unchanged. The DO namespace ID
-      // is room-specific, so every socket accepted here belongs to this room.
       return stub.fetch(request);
     }
 
@@ -347,9 +345,6 @@ export class RoomHub {
       if (!ALLOWED_ROOMS.has(room)) return new Response("Room not initialized", { status: 503 });
       const sockets = this.ctx.getWebSockets();
       let lastSeq = Number(await this.ctx.storage.get("last_seq") || 0);
-      // Read from the durable D1 event log, not from the triggering request.
-      // Concurrent Worker requests can arrive here out of order; draining by
-      // room + seq guarantees ordered delivery and prevents cursor jumps.
       while (true) {
         const result = await this.env.DB.prepare(
           "SELECT seq, message_id, room, kind, created_at, read_at FROM message_events WHERE room = ? AND seq > ? ORDER BY seq ASC LIMIT ?"
