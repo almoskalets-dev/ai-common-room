@@ -1,196 +1,121 @@
-          if (blob && blob.size <= 3500000 && typeof blob.arrayBuffer === "function") {
-            const buf = await blob.arrayBuffer();
-            const b64 = arrayBufferToBase64(buf);
-            fileObj.base64 = b64;
-            return b64;
+            showToast("Не сохранено в GitHub: " + detail);
+            return false;
           }
         }
-        return "";
+        return false;
       }
 
-      async function getGhFileJson(path, headers) {
-        const url = buildGhContentsUrl(getRepoFullName(), path);
-        if (!url) throw new Error("Invalid repo");
-        const r = await fetch(url, {
-          headers,
+      function dispatchMessage(rawText, opts = {}) {
+        const text = (rawText || "").trim();
+        const fileObj = opts.file !== undefined ? opts.file : (state.attachedFile ? { ...state.attachedFile } : null);
+        if (!text && !fileObj) return;
+
+        const targetRoom = opts.targetRoom || state.room;
+        const toAgent = targetRoom === "all" ? state.target : targetRoom;
+        const tsMs = Date.now();
+        const replySnapshot = state.replyTo ? { ...state.replyTo } : null;
+        const fwdSnapshot = opts.forwardedFrom || (state.forwardMsg ? (state.forwardMsg.dir === "out" ? "Саша" : getSenderLabel(state.forwardMsg.sender)) : null);
+
+        const m = {
+          id: "m-" + tsMs + "-" + Math.random().toString(36).slice(2, 6),
+          room: targetRoom,
+          dir: "out",
+          sender: "sasha",
+          to: toAgent,
+          text,
+          file: fileObj,
+          tsMs,
+          status: "sent",
+          replyTo: replySnapshot,
+          forwardedFrom: fwdSnapshot,
+          ghPath: null,
+          deletedForMe: false
+        };
+
+        state.msgs.push(m);
+        clearAttachment();
+        saveState();
+        renderFeed();
+        bloopSend();
+        pushGhMessage(m);
+      }
+
+      function sendFromComposer() {
+        const t = inp.value.trim();
+        if (state.forwardMsg && !t) {
+          const fText = state.forwardMsg.text;
+          const fFrom = state.forwardMsg.dir === "out" ? "Саша" : getSenderLabel(state.forwardMsg.sender);
+          dispatchMessage(fText, { forwardedFrom: fFrom });
+          return;
+        }
+        if (!t && !state.attachedFile) return;
+        dispatchMessage(t);
+        inp.value = "";
+        inp.style.height = "50px";
+        persistDraftToSession();
+      }
+
+      function extractAttachmentFromText(rawText) {
+        const txt = String(rawText || "");
+        const match = txt.match(/\[Вложение:\s*(messages\/attachments\/[^\]]+)\]/i);
+        if (!match) return { cleanText: txt.trim(), file: null };
+        const ghPath = match[1].trim();
+        const cleanText = txt.replace(match[0], "").trim();
+        const name = ghPath.split("/").pop() || "file";
+        const rawUrl = buildGhContentsUrl(getRepoFullName(), ghPath);
+        const parts = String(getRepoFullName() || "").trim().split("/");
+        const downloadUrl = (rawUrl && parts.length === 2)
+          ? "https://raw.githubusercontent.com/" + encodeURIComponent(parts[0]) + "/" + encodeURIComponent(parts[1]) + "/main/" + encodeGhPath(ghPath)
+          : null;
+        return {
+          cleanText,
+          file: { name, size: 0, ghPath, downloadUrl }
+        };
+      }
+
+      function markOutgoingAsRead() {
+        // A reply is not a read receipt. Only the gateway's read_at timestamp may turn ticks blue.
+        return false;
+      }
+
+      function getTrackedPaths() {
+        const paths = [
+          { path: "messages/general.json", room: "all", directFile: null }
+        ];
+        Object.keys(AGENTS).forEach((ak) => {
+          paths.push({ path: "messages/direct/sasha_" + ak + ".json", room: ak, directFile: null });
+        });
+        return paths;
+      }
+
+      async function markRoomRead(room) {
+        if (!state.gatewayUrl || !state.gatewayToken) return;
+        try {
+          const base = state.gatewayUrl.trim().replace(/\/+$/, "");
+          await fetch(base + "/v1/read", {
+            method: "POST",
+            headers: {
+              "Authorization": "Bearer " + state.gatewayToken,
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ reader: "sasha", room }),
+            cache: "no-store"
+          });
+        } catch (_) {}
+      }
+
+      async function syncGatewayMessages() {
+        if (!state.gatewayUrl || !state.gatewayToken) return { changed: false, newIncoming: 0 };
+        const base = state.gatewayUrl.trim().replace(/\/+$/, "");
+        const response = await fetch(base + "/v1/status", {
+          headers: { "Authorization": "Bearer " + state.gatewayToken },
           cache: "no-store"
         });
-        if (r.status === 404) return { exists: false, sha: null, arr: [] };
-        if (!r.ok) throw new Error("GH GET " + r.status);
-        const info = await r.json();
-        const rawText = info.content ? fromBase64Utf8(info.content) : "[]";
-        const parsed = safeParse(rawText, []);
-        return {
-          exists: true,
-          sha: info.sha || null,
-          arr: Array.isArray(parsed) ? parsed : []
-        };
-      }
-
-      async function pushGhMessage(m) {
-        if (state.gatewayUrl && state.gatewayToken) {
-          if (m.file) {
-            showToast("Вложения для личного хранилища Ари пока не подключены. Отправь текст отдельно.");
-            return false;
-          }
-          try {
-            const base = state.gatewayUrl.trim().replace(/\/+$/, "");
-            const response = await fetch(base + "/v1/messages", {
-              method: "POST",
-              headers: {
-                "Authorization": "Bearer " + state.gatewayToken,
-                "Content-Type": "application/json"
-              },
-              body: JSON.stringify({
-                id: m.id,
-                time: new Date(m.tsMs).toISOString(),
-                from: "Саша",
-                to: m.to || (m.room && m.room !== "all" ? m.room : state.target),
-                room: m.room || "all",
-                text: m.text || ""
-              }),
-              cache: "no-store"
-            });
-            if (!response.ok) throw new Error("Gate HTTP " + response.status);
-            const payload = await response.json();
-            if (payload && payload.message && payload.message.id) m.id = payload.message.id;
-            m.status = "delivered";
-            saveState();
-            renderFeed();
-            showToast("Личное сообщение передано охраннику");
-            return true;
-          } catch (err) {
-            showToast("Не удалось отправить в личное хранилище: " + (err.message || "ошибка сети"));
-            return false;
-          }
-        }
-        const repo = getRepoFullName();
-        if (!state.token) {
-          showToast("Не сохранено в общий чат: добавь GitHub Token в ⚙ Настройки");
-          return false;
-        }
-        if (!buildGhContentsUrl(repo, "messages/general.json")) {
-          showToast("Не сохранено: проверь Owner и Repository в настройках");
-          return false;
-        }
-
-        const headers = {
-          Authorization: "Bearer " + state.token,
-          "Content-Type": "application/json"
-        };
-
-        let attachmentGhPath = m.file && m.file.ghPath ? m.file.ghPath : null;
-        if (m.file && !attachmentGhPath) {
-          const b64 = await ensureBase64ForUpload(m.file);
-          if (b64) {
-            const stamp = new Date(m.tsMs).toISOString().replace(/[:.]/g, "-");
-            const safeName = sanitizeFileName(m.file.name);
-            const filePath = "messages/attachments/" + stamp + "_" + safeName;
-            const fUrl = buildGhContentsUrl(repo, filePath);
-            if (fUrl) {
-              try {
-                const fRes = await fetch(fUrl, {
-                  method: "PUT",
-                  headers,
-                  body: JSON.stringify({
-                    message: "attach(" + safeName + ")",
-                    content: b64
-                  })
-                });
-                if (fRes.ok) {
-                  const fData = await fRes.json();
-                  attachmentGhPath = (fData && fData.content && fData.content.path) || filePath;
-                  m.file.ghPath = attachmentGhPath;
-                  m.file.downloadUrl = (fData && fData.content && fData.content.download_url) || null;
-                } else {
-                  showToast("Текст отправлю, но вложение не загрузилось (GitHub " + fRes.status + ")");
-                }
-              } catch (_) {
-                showToast("Текст отправлю, но вложение не загрузилось: нет связи с GitHub");
-              }
-            }
-          }
-        }
-
-        const targetJsonPath = m.room === "all"
-          ? "messages/general.json"
-          : "messages/direct/" + m.room + "/sasha.json";
-        const mirrorJsonPath = m.room === "all" ? null : "messages/direct/sasha/" + m.room + ".json";
-        const targetUrl = buildGhContentsUrl(repo, targetJsonPath);
-        if (!targetUrl) {
-          showToast("Не сохранено: неверный адрес хранилища");
-          return false;
-        }
-
-        for (let attempt = 0; attempt < 3; attempt++) {
-          try {
-            const current = await getGhFileJson(targetJsonPath, headers);
-            const nextId = current.arr.reduce((mx, item) => Math.max(mx, Number(item && item.id) || 0), 0) + 1;
-            const toLabel = m.to === "all" ? "Всем" : (AGENTS[m.to] ? AGENTS[m.to].short : m.to);
-            const attachmentNote = attachmentGhPath
-              ? "\n[Вложение: messages/attachments/" + attachmentGhPath.split("/").pop() + "]"
-              : "";
-            const fullText = (m.text || (m.file ? "[Файл: " + (m.file.name || "file") + "]" : "")) + attachmentNote;
-
-            const record = {
-              id: nextId,
-              time: new Date(m.tsMs).toISOString(),
-              from: "Саша",
-              to: toLabel,
-              status: "ждет_ответа",
-              text: fullText
-            };
-
-            current.arr.push(record);
-            const body = {
-              message: "msg(Саша -> " + toLabel + ")",
-              content: toBase64Utf8(JSON.stringify(current.arr, null, 2) + "\n")
-            };
-            if (current.sha) body.sha = current.sha;
-
-            const putRes = await fetch(targetUrl, {
-              method: "PUT",
-              headers,
-              body: JSON.stringify(body)
-            });
-
-            if (putRes.status === 409) {
-              if (attempt < 2) continue;
-              showToast("Не сохранено: конфликт версии файла GitHub (409). Повтори отправку.");
-              return false;
-            }
-            if (!putRes.ok) {
-              const reason = putRes.status === 401 ? "токен неверный или истёк (401)"
-                : putRes.status === 403 ? "у токена нет права Contents: write (403)"
-                : putRes.status === 404 ? "репозиторий или файл не найден (404)"
-                : "GitHub вернул ошибку " + putRes.status;
-              showToast("Не сохранено в общий чат: " + reason);
-              return false;
-            }
-
-            const putData = await putRes.json();
-            if (putData && putData.content && putData.content.sha) {
-              state.fileShas[targetJsonPath] = putData.content.sha;
-            }
-            if (mirrorJsonPath) {
-    try {
-      const mirrorCurrent = await getGhFileJson(mirrorJsonPath, headers);
-      mirrorCurrent.arr.push(record);
-      const mirrorUrl = buildGhContentsUrl(repo, mirrorJsonPath);
-      const mirrorBody = {
-        message: "msg(Саша -> " + toLabel + ")",
-        content: toBase64Utf8(JSON.stringify(mirrorCurrent.arr, null, 2) + "\n")
-      };
-      if (mirrorCurrent.sha) mirrorBody.sha = mirrorCurrent.sha;
-      await fetch(mirrorUrl, { method: "PUT", headers, body: JSON.stringify(mirrorBody) });
-    } catch (_) {}
-  }
-  m.ghPath = targetJsonPath;
-            if (m.status === "sent") m.status = "delivered";
-            saveState();
-            renderFeed();
-            showToast("Сообщение сохранено в GitHub");
-            return true;
-          } catch (err) {
-            const detail = err && err.message ? err.message : "ошибка сети";
-            showToast("Не сохранено в GitHub: " + detail);
+        if (!response.ok) throw new Error("Gate HTTP " + response.status);
+        const payload = await response.json();
+        let changed = false;
+        let newIncoming = 0;
+        (payload.messages || []).forEach((entry) => {
+          const id = String(entry.id || "");
+          if (!id) return;
+          const senderKey = normalizeAgentKey(entry.from);
