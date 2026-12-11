@@ -1,0 +1,37 @@
+name: extract-patch
+
+on:
+  push:
+    branches: [realtime-preview]
+    paths:
+      - '.github/workflows/extract-patch.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout realtime-preview
+        uses: actions/checkout@v4
+        with:
+          ref: realtime-preview
+
+      - name: Extract patch
+        run: |
+          set -euo pipefail
+          if [ -d transfer/patch-contents ] && [ -n "$(ls -A transfer/patch-contents 2>/dev/null)" ]; then
+            echo "Already extracted, skipping."
+            exit 0
+          fi
+          sha256sum transfer/common-room-realtime-patch.zip
+          unzip -l transfer/common-room-realtime-patch.zip
+          mkdir -p transfer/patch-contents
+          unzip -o -q transfer/common-room-realtime-patch.zip -d transfer/patch-contents
+          find transfer/patch-contents -type f | sort
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add transfer/patch-contents
+          git commit -m "chore: extract realtime patch contents for review"
+          git push origin HEAD:realtime-preview
