@@ -9,6 +9,10 @@ acrLayoutStyle.textContent = `
     line-height: 1.12; white-space: normal !important; overflow: visible !important;
     text-overflow: clip !important; overflow-wrap: anywhere; text-align: center;
   }
+  @media (max-width: 380px) {
+    .tbtn { font-size: 12px !important; min-height: 58px; padding: 6px 1px !important; }
+    .targets { gap: 4px !important; }
+  }
 `;
 document.head.appendChild(acrLayoutStyle);
 
