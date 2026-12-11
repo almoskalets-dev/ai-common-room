@@ -1,0 +1,55 @@
+name: Patch dual write
+
+on:
+  push:
+    paths:
+      - '.github/workflows/patch-dual.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rewrite save paths
+        run: |
+          python3 - <<'PY'
+          p = 'index.html'
+          s = open(p, encoding='utf-8').read()
+
+          old_paths = 'const targetJsonPath = m.room === "all"\n          ? "messages/general.json"\n          : "messages/direct/sasha_" + m.room + ".json";'
+          new_paths = 'const targetJsonPath = m.room === "all"\n          ? "messages/general.json"\n          : "messages/direct/" + m.room + "/sasha.json";\n        const mirrorJsonPath = m.room === "all" ? null : "messages/direct/sasha/" + m.room + ".json";'
+          assert s.count(old_paths) == 1, s.count(old_paths)
+          s = s.replace(old_paths, new_paths, 1)
+
+          anchor = '            m.ghPath = targetJsonPath;'
+          mirror = '''            if (mirrorJsonPath) {
+              try {
+                const mirrorCurrent = await getGhFileJson(mirrorJsonPath, headers);
+                mirrorCurrent.arr.push(record);
+                const mirrorUrl = buildGhContentsUrl(repo, mirrorJsonPath);
+                const mirrorBody = {
+                  message: "msg(Саша -> " + toLabel + ")",
+                  content: toBase64Utf8(JSON.stringify(mirrorCurrent.arr, null, 2) + "\\n")
+                };
+                if (mirrorCurrent.sha) mirrorBody.sha = mirrorCurrent.sha;
+                await fetch(mirrorUrl, { method: "PUT", headers, body: JSON.stringify(mirrorBody) });
+              } catch (_) {}
+            }
+            m.ghPath = targetJsonPath;'''
+          assert s.count(anchor) == 1, s.count(anchor)
+          s = s.replace(anchor, mirror, 1)
+
+          open(p, 'w', encoding='utf-8').write(s)
+          print('patched')
+          PY
+      - name: Commit
+        run: |
+          git config user.name "patch-bot"
+          git config user.email "patch@example.com"
+          git add index.html
+          git commit -m "Write private messages into both participants folders" || true
+          git push || true
