@@ -1,0 +1,34 @@
+name: Patch ari gate branch
+
+on:
+  push:
+    paths:
+      - '.github/workflows/patch-gate-off.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Disable ari gate branch
+        run: |
+          python3 - <<'PY'
+          p = 'index.html'
+          s = open(p, encoding='utf-8').read()
+          old = 'if (m.to === "ari" && state.gatewayUrl && state.gatewayToken) {'
+          new = 'if (false) { /* ari now uses shared folder path */'
+          assert s.count(old) == 1, s.count(old)
+          open(p, 'w', encoding='utf-8').write(s.replace(old, new, 1))
+          print('patched')
+          PY
+      - name: Commit
+        run: |
+          git config user.name "patch-bot"
+          git config user.email "patch@example.com"
+          git add index.html
+          git commit -m "Send Ari messages through shared folder path" || true
+          git push || true
