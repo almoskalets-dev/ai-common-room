@@ -3,22 +3,17 @@
 const acrLayoutStyle = document.createElement("style");
 acrLayoutStyle.textContent = `
   .targets { display: grid !important; grid-template-columns: repeat(5, minmax(0, 1fr)) !important; gap: 5px !important; }
-  .tbtn {
-    display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: center !important;
-    gap: 2px; min-height: 62px; padding: 7px 2px !important; font-size: 14px !important;
-    line-height: 1.12; white-space: normal !important; overflow: visible !important;
-    text-overflow: clip !important; overflow-wrap: anywhere; text-align: center;
-  }
   #targets .tbtn {
     display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: center !important;
-    gap: 3px !important; min-height: 70px !important; padding: 6px 2px !important;
+    gap: 3px !important; min-height: 72px !important; padding: 6px 2px !important;
     font-size: 0 !important; line-height: 1 !important; white-space: normal !important;
+    overflow: visible !important; text-overflow: clip !important;
   }
   #targets .tbtn > span { display: block !important; }
-  #targets .t-avatar { font-size: 22px !important; line-height: 1 !important; height: 24px !important; }
+  #targets .t-avatar { font-size: 22px !important; line-height: 1 !important; height: 25px !important; text-align: center !important; }
   #targets .t-name {
-    font-size: 13px !important; line-height: 1.05 !important; font-weight: 800 !important;
-    white-space: nowrap !important; max-width: 100% !important; overflow: visible !important;
+    display: block !important; font-size: 13px !important; line-height: 1.05 !important;
+    font-weight: 800 !important; white-space: nowrap !important; max-width: 100% !important; overflow: visible !important;
   }
   #clipBtn, #sendBtn {
     width: 50px !important; height: 50px !important; flex: 0 0 50px !important;
@@ -49,6 +44,8 @@ document.head.appendChild(acrLayoutStyle);
   };
 
   const ROOMS = new Set(["all", "ari", "jemka", "nori", "gemini"]);
+  const TARGET_ICONS = ["🧝‍♀️", "👾", "🦋", "🔮", "📢"];
+  const TARGET_LABELS = ["Ари", "Джемка", "Нори", "Gemini", "Всем"];
   let socket = null;
   let reconnectTimer = null;
   let activeRoom = null;
@@ -174,36 +171,13 @@ document.head.appendChild(acrLayoutStyle);
   }
 
   function normalizeTargets() {
-    const buttons = document.querySelectorAll("#targets .tbtn");
-    buttons.forEach((button) => {
-      if (!button.dataset.acrSplit) {
-        const onlyChild = button.children.length === 1 ? button.firstElementChild : null;
-        if (onlyChild && onlyChild.children.length === 0 && !button.querySelector(".t-avatar")) {
-          const parts = onlyChild.textContent.trim().match(/^(\S+)\s+(.+)$/s);
-          if (parts) {
-            onlyChild.innerHTML = '<span class="t-avatar">' + parts[1] + '</span><span class="t-name">' + parts[2] + '</span>';
-          }
-        } else if (button.children.length === 0) {
-          const parts = button.textContent.trim().match(/^(\S+)\s+(.+)$/s);
-          if (parts) {
-            button.innerHTML = '<span class="t-avatar">' + parts[1] + '</span><span class="t-name">' + parts[2] + '</span>';
-          }
-        } else if (button.children.length >= 2 && !button.querySelector(".t-name")) {
-          button.children[0].classList.add("t-avatar");
-          button.children[1].classList.add("t-name");
-        }
-        button.dataset.acrSplit = "1";
-      }
-
-      let name = button.querySelector(".t-name");
-      if (!name && button.children.length >= 2) {
-        button.children[1].classList.add("t-name");
-        name = button.children[1];
-      }
-      if (name) {
-        const text = name.textContent.trim();
-        if (/^(all|on the field|all fields)$/i.test(text)) name.textContent = "Всем";
-      }
+    const buttons = Array.from(document.querySelectorAll("#targets .tbtn"));
+    buttons.forEach((button, index) => {
+      if (index >= TARGET_LABELS.length) return;
+      const avatar = button.querySelector(".t-avatar");
+      const name = button.querySelector(".t-name");
+      if (avatar && name && avatar.textContent.trim() === TARGET_ICONS[index] && name.textContent.trim() === TARGET_LABELS[index]) return;
+      button.innerHTML = '<span class="t-avatar">' + TARGET_ICONS[index] + '</span><span class="t-name">' + TARGET_LABELS[index] + '</span>';
     });
   }
 
