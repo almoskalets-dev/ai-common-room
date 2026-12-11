@@ -1,0 +1,37 @@
+name: apply-patch
+
+on:
+  push:
+    branches: [realtime-preview]
+    paths:
+      - '.github/workflows/apply-patch.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout realtime-preview
+        uses: actions/checkout@v4
+        with:
+          ref: realtime-preview
+
+      - name: Apply patch files
+        run: |
+          set -euo pipefail
+          cp transfer/patch-contents/src/index.js src/index.js
+          cp transfer/patch-contents/migrations/0002_events.sql migrations/0002_events.sql
+          cp transfer/patch-contents/wrangler.toml wrangler.toml
+          cp transfer/patch-contents/gateway/README.md gateway/README.md
+          cp transfer/patch-contents/test/realtime.test.js test/realtime.test.js
+          node --check src/index.js
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/index.js migrations/0002_events.sql wrangler.toml gateway/README.md test/realtime.test.js
+          git commit -m "feat: apply realtime backend patch (ws-ticket, ws, sync, RoomHub, 0002 events)"
+          git push origin HEAD:realtime-preview
+
+      - name: Run tests
+        run: node --test test/
