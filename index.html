@@ -519,6 +519,7 @@
       };
 
       if (!ROOMS[state.room]) state.room = "all";
+      if (!String(state.gatewayUrl || "").trim()) state.gatewayUrl = "https://common-room-gate.al-moskalets.workers.dev";
       state.directMode = "sasha";
       function getRepoFullName() { return String(state.owner || "").trim() + "/" + String(state.repoName || "").trim(); }
       if (!Number.isFinite(state.vol)) state.vol = 85;
