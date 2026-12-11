@@ -1,0 +1,23 @@
+name: Set gate key
+on:
+  push:
+    paths:
+      - '.github/workflows/set-gate-key.yml'
+permissions:
+  contents: write
+jobs:
+  set:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Set secret
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          NEW_KEY: cr7f3k9q2m8x4v6b1n5z0p
+        run: |
+          npm install -g wrangler
+          printf '%s' "$NEW_KEY" | wrangler secret put SITE_API_KEY --name common-room-gate
