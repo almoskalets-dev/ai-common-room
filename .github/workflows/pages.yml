@@ -37,6 +37,7 @@ jobs:
         run: |
           mkdir -p _site
           cp index.html realtime-client.js _site/
+          sed -i "s|realtime-client.js|realtime-client.js?v=${GITHUB_SHA}|g" _site/index.html
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
