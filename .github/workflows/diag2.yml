@@ -1,0 +1,19 @@
+name: Diag2
+on:
+  push:
+    paths:
+      - '.github/workflows/diag2.yml'
+permissions:
+  contents: write
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sed -n '1735,1930p' index.html > diag.txt
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add diag.txt
+          git commit -m 'Extract send block' || exit 0
+          git push
