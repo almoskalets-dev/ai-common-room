@@ -2017,6 +2017,22 @@
         return paths;
       }
 
+      async function markRoomRead(room) {
+        if (!state.gatewayUrl || !state.gatewayToken) return;
+        try {
+          const base = state.gatewayUrl.trim().replace(/\/+$/, "");
+          await fetch(base + "/v1/read", {
+            method: "POST",
+            headers: {
+              "Authorization": "Bearer " + state.gatewayToken,
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ reader: "sasha", room }),
+            cache: "no-store"
+          });
+        } catch (_) {}
+      }
+
       async function syncGatewayMessages() {
         if (!state.gatewayUrl || !state.gatewayToken) return { changed: false, newIncoming: 0 };
         const base = state.gatewayUrl.trim().replace(/\/+$/, "");
@@ -2240,6 +2256,7 @@
               await pushGhMessage(pending);
             }
             try {
+              await markRoomRead(state.room);
               const gateSync = await syncGatewayMessages();
               if (gateSync.changed) anyShaChanged = true;
               newNonSashaCount += gateSync.newIncoming;
