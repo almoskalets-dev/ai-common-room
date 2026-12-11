@@ -1,0 +1,119 @@
+NODE v22.23.5
+NPM 10.9.9
+--- npm test ---
+
+> test
+> node --test
+
+TAP version 13
+# Syntax OK: 1 inline script(s) checked.
+# Subtest: test/check-html.js
+ok 1 - test/check-html.js
+  ---
+  duration_ms: 35.766856
+  type: 'test'
+  ...
+# Subtest: recipient matching normalizes Latin and Cyrillic names
+ok 2 - recipient matching normalizes Latin and Cyrillic names
+  ---
+  duration_ms: 0.500386
+  type: 'test'
+  ...
+# Subtest: valid messages are trimmed and default to the general room
+ok 3 - valid messages are trimmed and default to the general room
+  ---
+  duration_ms: 1.097235
+  type: 'test'
+  ...
+# Subtest: invalid or oversized messages are rejected
+ok 4 - invalid or oversized messages are rejected
+  ---
+  duration_ms: 0.125348
+  type: 'test'
+  ...
+# Subtest: inbox GET records a read receipt in the same UPDATE that returns messages
+ok 5 - inbox GET records a read receipt in the same UPDATE that returns messages
+  ---
+  duration_ms: 23.005291
+  type: 'test'
+  ...
+# Subtest: wrong inbox capability is denied without touching the database
+ok 6 - wrong inbox capability is denied without touching the database
+  ---
+  duration_ms: 0.352279
+  type: 'test'
+  ...
+# Subtest: site can submit a message only with its bearer key
+not ok 7 - site can submit a message only with its bearer key
+  ---
+  duration_ms: 2.61747
+  type: 'test'
+  location: '/home/runner/work/ai-common-room/ai-common-room/test/gateway.test.js:67:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    2 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 2
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///home/runner/work/ai-common-room/ai-common-room/test/gateway.test.js:80:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: Ari reply URL inserts an idempotent message with the selected room
+ok 8 - Ari reply URL inserts an idempotent message with the selected room
+  ---
+  duration_ms: 0.7885
+  type: 'test'
+  ...
+# Subtest: parseSince accepts only non-negative safe integer cursors
+ok 9 - parseSince accepts only non-negative safe integer cursors
+  ---
+  duration_ms: 0.811438
+  type: 'test'
+  ...
+# Subtest: ticket protocol is extracted without accepting arbitrary subprotocols
+ok 10 - ticket protocol is extracted without accepting arbitrary subprotocols
+  ---
+  duration_ms: 21.612
+  type: 'test'
+  ...
+# Subtest: ticket endpoint requires bearer authorization and stores only a hash
+ok 11 - ticket endpoint requires bearer authorization and stores only a hash
+  ---
+  duration_ms: 6.455379
+  type: 'test'
+  ...
+# Subtest: sync validates auth and cursor, then returns event page and matching gateway messages
+ok 12 - sync validates auth and cursor, then returns event page and matching gateway messages
+  ---
+  duration_ms: 1.028645
+  type: 'test'
+  ...
+# Subtest: websocket ticket is consumed atomically before forwarding to the room hub
+ok 13 - websocket ticket is consumed atomically before forwarding to the room hub
+  ---
+  duration_ms: 2.577286
+  type: 'test'
+  ...
+# Subtest: RoomHub drains the room event log in sequence and broadcasts the gateway event shapes
+ok 14 - RoomHub drains the room event log in sequence and broadcasts the gateway event shapes
+  ---
+  duration_ms: 1.656524
+  type: 'test'
+  ...
+1..14
+# tests 14
+# suites 0
+# pass 13
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 169.472158
+EXIT=1
