@@ -1,0 +1,29 @@
+name: cleanup
+
+on:
+  push:
+    branches: [realtime-preview]
+    paths:
+      - '.github/workflows/cleanup.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout realtime-preview
+        uses: actions/checkout@v4
+        with:
+          ref: realtime-preview
+
+      - name: Remove temporary files
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -r --ignore-unmatch transfer/patch-contents
+          git rm --ignore-unmatch .github/workflows/extract-patch.yml .github/workflows/apply-patch.yml .github/workflows/cleanup.yml
+          git commit -m "chore: remove temporary extraction/apply workflows and extracted copy"
+          git push origin HEAD:realtime-preview
