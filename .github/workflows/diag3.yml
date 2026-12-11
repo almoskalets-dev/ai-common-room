@@ -1,0 +1,19 @@
+name: Diag3
+on:
+  push:
+    paths:
+      - '.github/workflows/diag3.yml'
+permissions:
+  contents: write
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sed -n '1930,2050p' index.html > diag.txt
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add diag.txt
+          git commit -m 'Extract composer block' || exit 0
+          git push
