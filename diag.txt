@@ -1,0 +1,44 @@
+391:        <input id="gatewayUrlInp" type="url" placeholder="Common Room Gate URL" />
+392:        <input id="gatewayTokenInp" type="password" placeholder="Gate API key" />
+501:        directMode: safeGetItem(localStorage, "acr_direct_mode", "sasha"),
+505:        gatewayUrl: safeGetItem(localStorage, "acr_gateway_url", "https://common-room-gate.al-moskalets.workers.dev"),
+506:        gatewayToken: safeGetItem(localStorage, "acr_gateway_token", ""),
+524:      if (!String(state.gatewayUrl || "").trim()) state.gatewayUrl = "https://common-room-gate.al-moskalets.workers.dev";
+525:      state.directMode = "sasha";
+546:      const gatewayUrlInp = document.getElementById("gatewayUrlInp");
+547:      const gatewayTokenInp = document.getElementById("gatewayTokenInp");
+660:          safeSetItem(localStorage, "acr_direct_mode", state.directMode);
+1748:        const r = await fetch(url, {
+1765:        if (state.gatewayUrl && state.gatewayToken) {
+1771:            const base = state.gatewayUrl.trim().replace(/\/+$/, "");
+1772:            const response = await fetch(base + "/v1/messages", {
+1775:                "Authorization": "Bearer " + state.gatewayToken,
+1826:                const fRes = await fetch(fUrl, {
+1885:            const putRes = await fetch(targetUrl, {
+1897:              const reason = putRes.status === 401 ? "токен неверный или истёк (401)"
+1919:      await fetch(mirrorUrl, { method: "PUT", headers, body: JSON.stringify(mirrorBody) });
+1972:      function sendFromComposer() {
+2006:        // A reply is not a read receipt. Only the gateway's read_at timestamp may turn ticks blue.
+2021:        if (!state.gatewayUrl || !state.gatewayToken) return;
+2023:          const base = state.gatewayUrl.trim().replace(/\/+$/, "");
+2024:          await fetch(base + "/v1/read", {
+2027:              "Authorization": "Bearer " + state.gatewayToken,
+2037:        if (!state.gatewayUrl || !state.gatewayToken) return { changed: false, newIncoming: 0 };
+2038:        const base = state.gatewayUrl.trim().replace(/\/+$/, "");
+2039:        const response = await fetch(base + "/v1/status", {
+2040:          headers: { "Authorization": "Bearer " + state.gatewayToken },
+2103:        if (!state.gatewayUrl || !state.gatewayToken) return;
+2104:        if (safeGetItem(localStorage, "acr_gateway_migrated", "0") === "1") return;
+2109:        const base = state.gatewayUrl.trim().replace(/\/+$/, "");
+2124:              const response = await fetch(base + "/v1/messages", {
+2127:                  Authorization: "Bearer " + state.gatewayToken,
+2152:          safeSetItem(localStorage, "acr_gateway_migrated", "1");
+2174:                !(state.gatewayUrl && state.gatewayToken && ROOMS[m.to] && m.to !== "all")) {
+2187:            const r = await fetch(url, {
+2251:          if (state.gatewayUrl && state.gatewayToken) {
+2351:      gatewayUrlInp.value = state.gatewayUrl;
+2352:      gatewayTokenInp.value = state.gatewayToken;
+2354:        state.gatewayUrl = gatewayUrlInp.value.trim().replace(/\/+$/, "");
+2355:        state.gatewayToken = gatewayTokenInp.value.trim();
+2356:        safeSetItem(localStorage, "acr_gateway_url", state.gatewayUrl);
+2357:        safeSetItem(localStorage, "acr_gateway_token", state.gatewayToken);
