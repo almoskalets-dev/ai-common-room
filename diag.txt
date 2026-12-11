@@ -1,5 +1,5 @@
-all 201 {"ok":true,"duplicate":false,"message":{"id":"fba93db4-df4b-4634-86b4-b9b8e44a37d7","time":"2026-12-11T21:27:38.060Z","from":"Саша","to":"all","room":"all","text":"test all","read_at":null}}
-ari 201 {"ok":true,"duplicate":false,"message":{"id":"13d34bd5-fd74-4f9f-b2c9-5e2cf79717dd","time":"2026-12-11T21:27:38.549Z","from":"Саша","to":"ari","room":"ari","text":"test ari","read_at":null}}
+all 201 {"ok":true,"duplicate":false,"message":{"id":"4c512ee6-9946-4a0a-b20f-eab6076052c8","time":"2026-12-11T21:31:47.701Z","from":"Саша","to":"all","room":"all","text":"test after fix all","read_at":null}}
+ari 201 {"ok":true,"duplicate":false,"message":{"id":"0944dc4e-f805-41fa-9c72-c92030d2b409","time":"2026-12-11T21:31:48.266Z","from":"Саша","to":"ari","room":"ari","text":"test after fix ari","read_at":null}}
 jemka 500 error code: 1101
 nori 500 error code: 1101
 gemini 500 error code: 1101
