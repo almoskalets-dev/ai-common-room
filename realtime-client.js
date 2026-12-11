@@ -4,10 +4,21 @@ const acrLayoutStyle = document.createElement("style");
 acrLayoutStyle.textContent = `
   .targets { display: grid !important; grid-template-columns: repeat(5, minmax(0, 1fr)) !important; gap: 5px !important; }
   .tbtn {
-    display: flex !important; flex-direction: column; align-items: center; justify-content: center;
+    display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: center !important;
     gap: 2px; min-height: 62px; padding: 7px 2px !important; font-size: 14px !important;
     line-height: 1.12; white-space: normal !important; overflow: visible !important;
     text-overflow: clip !important; overflow-wrap: anywhere; text-align: center;
+  }
+  #targets .tbtn {
+    display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: center !important;
+    gap: 3px !important; min-height: 70px !important; padding: 6px 2px !important;
+    font-size: 0 !important; line-height: 1 !important; white-space: normal !important;
+  }
+  #targets .tbtn > span { display: block !important; }
+  #targets .t-avatar { font-size: 22px !important; line-height: 1 !important; height: 24px !important; }
+  #targets .t-name {
+    font-size: 13px !important; line-height: 1.05 !important; font-weight: 800 !important;
+    white-space: nowrap !important; max-width: 100% !important; overflow: visible !important;
   }
   #clipBtn, #sendBtn {
     width: 50px !important; height: 50px !important; flex: 0 0 50px !important;
@@ -48,6 +59,7 @@ document.head.appendChild(acrLayoutStyle);
   let progressEl = null;
   let progressBar = null;
   let progressHideTimer = null;
+  let targetObserver = null;
 
   const GREEN = "#34d399";
   const YELLOW = "#eab308";
@@ -161,6 +173,49 @@ document.head.appendChild(acrLayoutStyle);
     else if (state === "paused") showProgress(0.18, MUTED, "none");
   }
 
+  function normalizeTargets() {
+    const buttons = document.querySelectorAll("#targets .tbtn");
+    buttons.forEach((button) => {
+      if (!button.dataset.acrSplit) {
+        const onlyChild = button.children.length === 1 ? button.firstElementChild : null;
+        if (onlyChild && onlyChild.children.length === 0 && !button.querySelector(".t-avatar")) {
+          const parts = onlyChild.textContent.trim().match(/^(\S+)\s+(.+)$/s);
+          if (parts) {
+            onlyChild.innerHTML = '<span class="t-avatar">' + parts[1] + '</span><span class="t-name">' + parts[2] + '</span>';
+          }
+        } else if (button.children.length === 0) {
+          const parts = button.textContent.trim().match(/^(\S+)\s+(.+)$/s);
+          if (parts) {
+            button.innerHTML = '<span class="t-avatar">' + parts[1] + '</span><span class="t-name">' + parts[2] + '</span>';
+          }
+        } else if (button.children.length >= 2 && !button.querySelector(".t-name")) {
+          button.children[0].classList.add("t-avatar");
+          button.children[1].classList.add("t-name");
+        }
+        button.dataset.acrSplit = "1";
+      }
+
+      let name = button.querySelector(".t-name");
+      if (!name && button.children.length >= 2) {
+        button.children[1].classList.add("t-name");
+        name = button.children[1];
+      }
+      if (name) {
+        const text = name.textContent.trim();
+        if (/^(all|on the field|all fields)$/i.test(text)) name.textContent = "Всем";
+      }
+    });
+  }
+
+  function watchTargets() {
+    const root = document.getElementById("targets");
+    if (!root) return;
+    normalizeTargets();
+    if (targetObserver) return;
+    targetObserver = new MutationObserver(() => normalizeTargets());
+    targetObserver.observe(root, { childList: true, subtree: true });
+  }
+
   function syncNow() {
     const button = document.getElementById("syncBtn");
     if (button) button.click();
@@ -267,6 +322,9 @@ document.head.appendChild(acrLayoutStyle);
   function start() {
     ensureStatus();
     ensureProgress();
+    watchTargets();
+    setTimeout(watchTargets, 300);
+    setTimeout(watchTargets, 1200);
     connect();
     const roomsBar = document.getElementById("roomsBar");
     if (roomsBar) roomsBar.addEventListener("click", () => setTimeout(connect, 350));
