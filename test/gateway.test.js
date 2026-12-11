@@ -77,7 +77,11 @@ test("site can submit a message only with its bearer key", async () => {
     body: JSON.stringify({ from: "Саша", to: "ari", room: "all", text: "Тест" })
   }), env);
   assert.equal(accepted.status, 201);
-  assert.equal(DB.calls.length, 1);
+  assert.equal(DB.calls.length, 2);
+  assert.match(DB.calls[0].sql, /^INSERT INTO messages \(/);
+  assert.match(DB.calls[1].sql, /^SELECT seq, message_id, room, kind, created_at, read_at FROM message_events/);
+  assert.match(DB.calls[1].sql, /WHERE kind = \? AND message_id IN \(\?\) ORDER BY seq ASC$/);
+  assert.deepEqual(DB.calls[1].params, ["message.created", DB.calls[0].params[0]]);
   assert.equal(DB.calls[0].params[2], "Саша");
   assert.equal(DB.calls[0].params[3], "ari");
   assert.equal(DB.calls[0].params[4], "all");
