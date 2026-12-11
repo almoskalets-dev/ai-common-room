@@ -500,7 +500,7 @@
         owner: safeGetItem(localStorage, "acr_owner", (safeGetItem(localStorage, "acr_repo", "almoskalets-dev/ai-common-room").split("/")[0] || "almoskalets-dev")),
         repoName: safeGetItem(localStorage, "acr_repo_name", (safeGetItem(localStorage, "acr_repo", "almoskalets-dev/ai-common-room").split("/")[1] || "ai-common-room")),
         token: safeGetItem(localStorage, "acr_token", ""),
-        gatewayUrl: safeGetItem(localStorage, "acr_gateway_url", ""),
+        gatewayUrl: safeGetItem(localStorage, "acr_gateway_url", "https://common-room-gate.al-moskalets.workers.dev"),
         gatewayToken: safeGetItem(localStorage, "acr_gateway_token", ""),
         soundEnabled: safeGetItem(localStorage, "acr_sound_on", "1") !== "0",
         vol: Number(safeGetItem(localStorage, "acr_vol", "85")),
