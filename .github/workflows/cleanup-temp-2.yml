@@ -1,0 +1,26 @@
+name: Final cleanup
+on:
+  push:
+    paths:
+      - '.github/workflows/cleanup-temp-2.yml'
+permissions:
+  contents: write
+jobs:
+  clean:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          rm -rf tmp_index
+          rm -f .github/workflows/cleanup-temp.yml
+          rm -f .github/workflows/cleanup-temp-2.yml
+          rm -f .github/workflows/patch-dual.yml
+          rm -f .github/workflows/patch-gate-fallback.yml
+          rm -f .github/workflows/patch-gate-off.yml
+          rm -f .github/workflows/patch-gate-url.yml
+          rm -f .github/workflows/patch-settings-wrap.yml
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add -A
+          git commit -m 'Remove temporary workflows' || exit 0
+          git push
