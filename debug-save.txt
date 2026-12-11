@@ -1,0 +1,121 @@
+                  showToast("Текст отправлю, но вложение не загрузилось (GitHub " + fRes.status + ")");
+                }
+              } catch (_) {
+                showToast("Текст отправлю, но вложение не загрузилось: нет связи с GitHub");
+              }
+            }
+          }
+        }
+
+        const targetJsonPath = m.room === "all"
+          ? "messages/general.json"
+          : "messages/direct/sasha_" + m.room + ".json";
+        const targetUrl = buildGhContentsUrl(repo, targetJsonPath);
+        if (!targetUrl) {
+          showToast("Не сохранено: неверный адрес хранилища");
+          return false;
+        }
+
+        for (let attempt = 0; attempt < 3; attempt++) {
+          try {
+            const current = await getGhFileJson(targetJsonPath, headers);
+            const nextId = current.arr.reduce((mx, item) => Math.max(mx, Number(item && item.id) || 0), 0) + 1;
+            const toLabel = m.to === "all" ? "Всем" : (AGENTS[m.to] ? AGENTS[m.to].short : m.to);
+            const attachmentNote = attachmentGhPath
+              ? "\n[Вложение: messages/attachments/" + attachmentGhPath.split("/").pop() + "]"
+              : "";
+            const fullText = (m.text || (m.file ? "[Файл: " + (m.file.name || "file") + "]" : "")) + attachmentNote;
+
+            const record = {
+              id: nextId,
+              time: new Date(m.tsMs).toISOString(),
+              from: "Саша",
+              to: toLabel,
+              status: "ждет_ответа",
+              text: fullText
+            };
+
+            current.arr.push(record);
+            const body = {
+              message: "msg(Саша -> " + toLabel + ")",
+              content: toBase64Utf8(JSON.stringify(current.arr, null, 2) + "\n")
+            };
+            if (current.sha) body.sha = current.sha;
+
+            const putRes = await fetch(targetUrl, {
+              method: "PUT",
+              headers,
+              body: JSON.stringify(body)
+            });
+
+            if (putRes.status === 409) {
+              if (attempt < 2) continue;
+              showToast("Не сохранено: конфликт версии файла GitHub (409). Повтори отправку.");
+              return false;
+            }
+            if (!putRes.ok) {
+              const reason = putRes.status === 401 ? "токен неверный или истёк (401)"
+                : putRes.status === 403 ? "у токена нет права Contents: write (403)"
+                : putRes.status === 404 ? "репозиторий или файл не найден (404)"
+                : "GitHub вернул ошибку " + putRes.status;
+              showToast("Не сохранено в общий чат: " + reason);
+              return false;
+            }
+
+            const putData = await putRes.json();
+            if (putData && putData.content && putData.content.sha) {
+              state.fileShas[targetJsonPath] = putData.content.sha;
+            }
+            m.ghPath = targetJsonPath;
+            if (m.status === "sent") m.status = "delivered";
+            saveState();
+            renderFeed();
+            showToast("Сообщение сохранено в GitHub");
+            return true;
+          } catch (err) {
+            const detail = err && err.message ? err.message : "ошибка сети";
+            showToast("Не сохранено в GitHub: " + detail);
+            return false;
+          }
+        }
+        return false;
+      }
+
+      function dispatchMessage(rawText, opts = {}) {
+        const text = (rawText || "").trim();
+        const fileObj = opts.file !== undefined ? opts.file : (state.attachedFile ? { ...state.attachedFile } : null);
+        if (!text && !fileObj) return;
+
+        const targetRoom = opts.targetRoom || state.room;
+        const toAgent = targetRoom === "all" ? state.target : targetRoom;
+        const tsMs = Date.now();
+        const replySnapshot = state.replyTo ? { ...state.replyTo } : null;
+        const fwdSnapshot = opts.forwardedFrom || (state.forwardMsg ? (state.forwardMsg.dir === "out" ? "Саша" : getSenderLabel(state.forwardMsg.sender)) : null);
+
+        const m = {
+          id: "m-" + tsMs + "-" + Math.random().toString(36).slice(2, 6),
+          room: targetRoom,
+          dir: "out",
+          sender: "sasha",
+          to: toAgent,
+          text,
+          file: fileObj,
+          tsMs,
+          status: "sent",
+          replyTo: replySnapshot,
+          forwardedFrom: fwdSnapshot,
+          ghPath: null,
+          deletedForMe: false
+        };
+
+        state.msgs.push(m);
+        clearAttachment();
+        saveState();
+        renderFeed();
+        bloopSend();
+        pushGhMessage(m);
+      }
+
+      function sendFromComposer() {
+        const t = inp.value.trim();
+        if (state.forwardMsg && !t) {
