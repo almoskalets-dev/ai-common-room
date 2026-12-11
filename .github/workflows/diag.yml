@@ -1,0 +1,19 @@
+name: Diag
+on:
+  push:
+    paths:
+      - '.github/workflows/diag.yml'
+permissions:
+  contents: write
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          grep -n -E 'gateway|directMode|401|async function send|function send|fetch\(' index.html > diag.txt || true
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add diag.txt
+          git commit -m 'Add diagnostics' || exit 0
+          git push
