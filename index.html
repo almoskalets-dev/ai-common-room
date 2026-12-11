@@ -1848,7 +1848,8 @@
 
         const targetJsonPath = m.room === "all"
           ? "messages/general.json"
-          : "messages/direct/sasha_" + m.room + ".json";
+          : "messages/direct/" + m.room + "/sasha.json";
+        const mirrorJsonPath = m.room === "all" ? null : "messages/direct/sasha/" + m.room + ".json";
         const targetUrl = buildGhContentsUrl(repo, targetJsonPath);
         if (!targetUrl) {
           showToast("Не сохранено: неверный адрес хранилища");
@@ -1905,7 +1906,20 @@
             if (putData && putData.content && putData.content.sha) {
               state.fileShas[targetJsonPath] = putData.content.sha;
             }
-            m.ghPath = targetJsonPath;
+            if (mirrorJsonPath) {
+    try {
+      const mirrorCurrent = await getGhFileJson(mirrorJsonPath, headers);
+      mirrorCurrent.arr.push(record);
+      const mirrorUrl = buildGhContentsUrl(repo, mirrorJsonPath);
+      const mirrorBody = {
+        message: "msg(Саша -> " + toLabel + ")",
+        content: toBase64Utf8(JSON.stringify(mirrorCurrent.arr, null, 2) + "\n")
+      };
+      if (mirrorCurrent.sha) mirrorBody.sha = mirrorCurrent.sha;
+      await fetch(mirrorUrl, { method: "PUT", headers, body: JSON.stringify(mirrorBody) });
+    } catch (_) {}
+  }
+  m.ghPath = targetJsonPath;
             if (m.status === "sent") m.status = "delivered";
             saveState();
             renderFeed();
