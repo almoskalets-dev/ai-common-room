@@ -254,6 +254,25 @@ export default {
       return json({ ok: true, messages: result.results || [] }, 200, responseOrigin);
     }
 
+    if (url.pathname === "/v1/read" && request.method === "POST") {
+      if (!authorized(request, env.SITE_API_KEY)) return json({ error: "unauthorized" }, 401, responseOrigin);
+      let input;
+      try { input = await request.json(); } catch { return json({ error: "invalid_json" }, 400, responseOrigin); }
+      const reader = String(input?.reader || "").trim();
+      const room = String(input?.room || "all").trim().toLowerCase();
+      if (!reader || !ALLOWED_ROOMS.has(room)) return json({ error: "invalid_read" }, 400, responseOrigin);
+      const readAt = new Date().toISOString();
+      const result = await env.DB.prepare(
+        "UPDATE messages SET read_at = ? WHERE id IN (SELECT id FROM messages WHERE read_at IS NULL AND room = ? AND lower(to_name) = lower(?) ORDER BY created_at LIMIT 200) RETURNING id, created_at AS time, from_name AS 'from', to_name AS 'to', room, text, read_at"
+      ).bind(readAt, room, reader).all();
+      const messages = result.results || [];
+      if (messages.length) {
+        const events = await loadEventsForMessages(env.DB, messages.map((m) => m.id), "message.read");
+        await publishEvents(env, ctx, events);
+      }
+      return json({ ok: true, reader, room, read_at: readAt, count: messages.length }, 200, responseOrigin);
+    }
+
     const sendMatch = url.pathname.match(/^\/v1\/ari\/send\/([^/]+)\/([A-Za-z0-9_-]{8,80})$/);
     if (sendMatch && request.method === "GET") {
       if (!env.ARI_WRITE_KEY || sendMatch[1] !== env.ARI_WRITE_KEY) {

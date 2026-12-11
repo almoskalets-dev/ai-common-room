@@ -1779,7 +1779,7 @@
                 id: m.id,
                 time: new Date(m.tsMs).toISOString(),
                 from: "Саша",
-                to: "ari",
+                to: m.to || (m.room && m.room !== "all" ? m.room : state.target),
                 room: m.room || "all",
                 text: m.text || ""
               }),
@@ -2017,6 +2017,22 @@
         return paths;
       }
 
+      async function markRoomRead(room) {
+        if (!state.gatewayUrl || !state.gatewayToken) return;
+        try {
+          const base = state.gatewayUrl.trim().replace(/\/+$/, "");
+          await fetch(base + "/v1/read", {
+            method: "POST",
+            headers: {
+              "Authorization": "Bearer " + state.gatewayToken,
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ reader: "sasha", room }),
+            cache: "no-store"
+          });
+        } catch (_) {}
+      }
+
       async function syncGatewayMessages() {
         if (!state.gatewayUrl || !state.gatewayToken) return { changed: false, newIncoming: 0 };
         const base = state.gatewayUrl.trim().replace(/\/+$/, "");
@@ -2033,14 +2049,14 @@
           if (!id) return;
           const senderKey = normalizeAgentKey(entry.from);
           const outgoing = senderKey === "sasha";
-          const roomKey = entry.room === "ari" ? "ari" : "all";
+          const roomKey = ROOMS[entry.room] ? entry.room : "all";
           const parsedTime = entry.time ? Date.parse(entry.time) : Date.now();
           const tsMs = Number.isFinite(parsedTime) ? parsedTime : Date.now();
           let existing = state.msgs.find((item) => item.id === id);
           if (!existing && outgoing) {
             existing = state.msgs.find((item) =>
               item.dir === "out" &&
-              item.to === "ari" &&
+              item.to === (entry.to || "ari") &&
               item.room === roomKey &&
               item.text === String(entry.text || "") &&
               Math.abs((item.tsMs || 0) - tsMs) < 10000
@@ -2057,7 +2073,7 @@
               directFile: null,
               dir: outgoing ? "out" : "in",
               sender: outgoing ? "sasha" : senderKey,
-              to: outgoing ? "ari" : "sasha",
+              to: outgoing ? (entry.to || "ari") : "sasha",
               text: String(entry.text || ""),
               file: null,
               tsMs,
@@ -2155,7 +2171,7 @@
           let anyDelivered = false;
           state.msgs.forEach((m) => {
             if (m.dir === "out" && m.status === "sent" &&
-                !(state.gatewayUrl && state.gatewayToken && m.to === "ari")) {
+                !(state.gatewayUrl && state.gatewayToken && ROOMS[m.to] && m.to !== "all")) {
               m.status = "delivered";
               anyDelivered = true;
             }
@@ -2234,12 +2250,13 @@
 
           if (state.gatewayUrl && state.gatewayToken) {
             const pendingAri = state.msgs.filter((m) =>
-              m.dir === "out" && m.to === "ari" && m.status === "sent" && !m.file
+              m.dir === "out" && ROOMS[m.to] && m.to !== "all" && m.status === "sent" && !m.file
             );
             for (const pending of pendingAri) {
               await pushGhMessage(pending);
             }
             try {
+              await markRoomRead(state.room);
               const gateSync = await syncGatewayMessages();
               if (gateSync.changed) anyShaChanged = true;
               newNonSashaCount += gateSync.newIncoming;
