@@ -1,5 +1,5 @@
-all 201 {"ok":true,"duplicate":false,"message":{"id":"2f1d5631-bba7-4ece-a4e6-d9d9ea126640","time":"2026-12-11T21:41:15.393Z","from":"Саша","to":"all","room":"all","text":"final check all","read_at":null}}
-ari 201 {"ok":true,"duplicate":false,"message":{"id":"0c585e1f-3693-40a8-a42e-039bb2a7bdb5","time":"2026-12-11T21:41:15.752Z","from":"Саша","to":"ari","room":"ari","text":"final check ari","read_at":null}}
-jemka 201 {"ok":true,"duplicate":false,"message":{"id":"0d2e63a6-f7f1-47d9-b4c0-d047d84bc589","time":"2026-12-11T21:41:16.195Z","from":"Саша","to":"jemka","room":"jemka","text":"final check jemka","read_at":null}}
-nori 201 {"ok":true,"duplicate":false,"message":{"id":"704aedc7-f3fd-44bc-9c8d-481fd5758875","time":"2026-12-11T21:41:16.710Z","from":"Саша","to":"nori","room":"nori","text":"final check nori","read_at":null}}
-gemini 201 {"ok":true,"duplicate":false,"message":{"id":"91e9bb05-e7c0-42ee-b0bb-f0e59c6fa855","time":"2026-12-11T21:41:17.253Z","from":"Саша","to":"gemini","room":"gemini","text":"final check gemini","read_at":null}}
+all message=201 ws_ticket=200
+ari message=201 ws_ticket=200
+jemka message=201 ws_ticket=200
+nori message=201 ws_ticket=200
+gemini message=201 ws_ticket=200
