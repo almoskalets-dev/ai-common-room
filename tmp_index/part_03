@@ -1,0 +1,402 @@
+
+        const bytes = new Uint8Array(buf);
+        const chunk = 0x8000;
+        let out = "";
+        for (let i = 0; i < bytes.length; i += chunk) {
+          out += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+        }
+        return btoa(out);
+      }
+
+      async function handleSelectedFile(f, inputEl) {
+        if (!f) return;
+        const maxSize = 50 * 1024 * 1024;
+        if (f.size > maxSize) {
+          showToast("Файл слишком большой (лимит 50 МБ)");
+          if (inputEl) inputEl.value = "";
+          return;
+        }
+
+        const mime = inferMimeType(f);
+        const isImg = mime.startsWith("image/") || /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(f.name || "");
+        const isVid = mime.startsWith("video/") || /\.(mp4|mov|webm|mkv|3gp|m4v)$/i.test(f.name || "");
+
+        const binaryBlob = (f.type === mime) ? f : new Blob([f], { type: mime });
+        const mediaKey = "media_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
+        await saveBlobToIdb(mediaKey, binaryBlob);
+
+        let blobUrl = "";
+        try {
+          blobUrl = URL.createObjectURL(binaryBlob);
+        } catch (_) {}
+
+        const origExtMatch = (f.name || "").match(/(\.[a-zA-Z0-9]{1,8})$/);
+        const fallbackExt = isImg ? ".jpg" : (isVid ? ".mp4" : (origExtMatch ? origExtMatch[1].toLowerCase() : ""));
+        const cleanFileName = isImg
+          ? "photo_" + Date.now() + (origExtMatch && /^\.(png|jpe?g|gif|webp)$/i.test(origExtMatch[1]) ? origExtMatch[1].toLowerCase() : ".jpg")
+          : (isVid
+            ? "video_" + Date.now() + (origExtMatch && /^\.(mp4|mov|webm|mkv)$/i.test(origExtMatch[1]) ? origExtMatch[1].toLowerCase() : ".mp4")
+            : (f.name ? f.name.replace(/[^a-zA-Z0-9._-]/g, "_") : ("file_" + Date.now() + fallbackExt)));
+
+        let base64 = "";
+        if (f.size <= 3500000 && typeof binaryBlob.arrayBuffer === "function") {
+          try {
+            const buf = await binaryBlob.arrayBuffer();
+            base64 = arrayBufferToBase64(buf);
+          } catch (_) {}
+        }
+
+        state.attachedFile = {
+          name: cleanFileName,
+          size: f.size || 0,
+          mime,
+          mediaKey,
+          dataUrl: "",
+          previewUrl: blobUrl,
+          base64
+        };
+        setAttachment("file", state.attachedFile);
+        if (inputEl) inputEl.value = "";
+      }
+
+      function openAttachPicker() {
+        modalCard.innerHTML = "";
+        const title = document.createElement("div");
+        title.className = "modal-title";
+        title.textContent = "Прикрепить";
+        modalCard.appendChild(title);
+
+        const galBtn = document.createElement("button");
+        galBtn.type = "button";
+        galBtn.className = "modal-btn";
+        galBtn.textContent = "🖼 Галерея фото-видео";
+        galBtn.onclick = () => {
+          closeModal();
+          galInp.click();
+        };
+        modalCard.appendChild(galBtn);
+
+        const mgrBtn = document.createElement("button");
+        mgrBtn.type = "button";
+        mgrBtn.className = "modal-btn";
+        mgrBtn.textContent = "📁 Проводник / 📷 Камера";
+        mgrBtn.onclick = () => {
+          closeModal();
+          fileInp.click();
+        };
+        modalCard.appendChild(mgrBtn);
+
+        const cancel = document.createElement("button");
+        cancel.type = "button";
+        cancel.className = "modal-cancel";
+        cancel.textContent = "Отмена";
+        cancel.onclick = closeModal;
+        modalCard.appendChild(cancel);
+
+        modalBackdrop.classList.add("open");
+      }
+
+      document.getElementById("clipBtn").onclick = openAttachPicker;
+
+      galInp.onchange = () => handleSelectedFile(galInp.files && galInp.files[0], galInp);
+      fileInp.onchange = () => handleSelectedFile(fileInp.files && fileInp.files[0], fileInp);
+
+      function getMediaSrc(file) {
+        if (!file) return "";
+        if (file.previewUrl) return file.previewUrl;
+        if (file.dataUrl) return file.dataUrl;
+        if (file.downloadUrl) return file.downloadUrl;
+        if (file.ghPath && getRepoFullName().includes("/")) {
+          return "https://raw.githubusercontent.com/" + getRepoFullName() + "/main/" + file.ghPath;
+        }
+        return "";
+      }
+
+      function requestFullscreenEl(el) {
+        if (!el) return;
+        const fn = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen;
+        if (fn) {
+          try { fn.call(el); } catch (_) {}
+        }
+      }
+
+      function openImageModal(m) {
+        const src = getMediaSrc(m.file);
+        if (!src) {
+          triggerDownload(m);
+          return;
+        }
+        modalCard.innerHTML = "";
+        const title = document.createElement("div");
+        title.className = "modal-title";
+        title.textContent = "Фото";
+        modalCard.appendChild(title);
+
+        const img = document.createElement("img");
+        img.className = "modal-img";
+        img.src = src;
+        img.alt = m.file.name || "photo";
+        img.onclick = () => requestFullscreenEl(img);
+        modalCard.appendChild(img);
+
+        const fsBtn = document.createElement("button");
+        fsBtn.type = "button";
+        fsBtn.className = "modal-btn";
+        fsBtn.textContent = "⛶ На весь экран";
+        fsBtn.onclick = () => requestFullscreenEl(img);
+        modalCard.appendChild(fsBtn);
+
+        const dlBtn = document.createElement("button");
+        dlBtn.type = "button";
+        dlBtn.className = "modal-btn";
+        dlBtn.textContent = "⬇ Скачать как index_...";
+        dlBtn.onclick = () => {
+          closeModal();
+          triggerDownload(m);
+        };
+        modalCard.appendChild(dlBtn);
+
+        const closeBtn = document.createElement("button");
+        closeBtn.type = "button";
+        closeBtn.className = "modal-cancel";
+        closeBtn.textContent = "Закрыть";
+        closeBtn.onclick = closeModal;
+        modalCard.appendChild(closeBtn);
+
+        modalBackdrop.classList.add("open");
+      }
+
+      function openVideoModal(m) {
+        const src = getMediaSrc(m.file);
+        if (!src) {
+          triggerDownload(m);
+          return;
+        }
+        modalCard.innerHTML = "";
+        const title = document.createElement("div");
+        title.className = "modal-title";
+        title.textContent = "Видео";
+        modalCard.appendChild(title);
+
+        const vid = document.createElement("video");
+        vid.className = "modal-video";
+        vid.src = src;
+        vid.controls = true;
+        vid.autoplay = true;
+        vid.playsInline = true;
+        modalCard.appendChild(vid);
+
+        const fsBtn = document.createElement("button");
+        fsBtn.type = "button";
+        fsBtn.className = "modal-btn";
+        fsBtn.textContent = "⛶ Видео на весь экран";
+        fsBtn.onclick = () => requestFullscreenEl(vid);
+        modalCard.appendChild(fsBtn);
+
+        const dlBtn = document.createElement("button");
+        dlBtn.type = "button";
+        dlBtn.className = "modal-btn";
+        dlBtn.textContent = "⬇ Скачать как index_...";
+        dlBtn.onclick = () => {
+          closeModal();
+          triggerDownload(m);
+        };
+        modalCard.appendChild(dlBtn);
+
+        const closeBtn = document.createElement("button");
+        closeBtn.type = "button";
+        closeBtn.className = "modal-cancel";
+        closeBtn.textContent = "Закрыть";
+        closeBtn.onclick = closeModal;
+        modalCard.appendChild(closeBtn);
+
+        modalBackdrop.classList.add("open");
+      }
+
+      function triggerDownload(m) {
+        const file = m.file;
+        if (!file) return;
+        const rawName = (file.name || "file").replace(/^index[_/]/i, "");
+        const safeName = rawName.replace(/[^a-zA-Z0-9._-]/g, "_");
+        const downloadName = "index_" + safeName;
+        const src = file.previewUrl || file.dataUrl || "";
+        if (src) {
+          const a = document.createElement("a");
+          a.href = src;
+          a.download = downloadName;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          showToast("Скачано как " + downloadName);
+          return;
+        }
+        const url = file.downloadUrl || (file.ghPath && getRepoFullName().includes("/")
+          ? "https://raw.githubusercontent.com/" + getRepoFullName() + "/main/" + file.ghPath
+          : "");
+        if (url) {
+          window.open(url, "_blank", "noopener,noreferrer");
+        } else {
+          showToast("Файл доступен только в текущей сессии");
+        }
+      }
+
+      function scrollToMessage(msgId) {
+        const safeId = window.CSS && typeof window.CSS.escape === "function"
+          ? window.CSS.escape(msgId)
+          : String(msgId).replace(/[^a-zA-Z0-9_-]/g, "");
+        const el = feed.querySelector('[data-mid="' + safeId + '"]');
+        if (!el) {
+          showToast("Исходное сообщение в другой ветке или удалено");
+          return;
+        }
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+        el.classList.remove("flash");
+        void el.offsetWidth;
+        el.classList.add("flash");
+      }
+
+      function renderTicks(m) {
+        if (m.dir !== "out") return null;
+        const sp = document.createElement("span");
+        sp.className = "ticks";
+        if (m.status === "read") {
+          sp.classList.add("read");
+          sp.textContent = "✓✓";
+          sp.title = "Прочитано";
+        } else if (m.status === "delivered") {
+          sp.classList.add("delivered");
+          sp.textContent = "✓✓";
+          sp.title = "Доставлено в хранилище";
+        } else {
+          sp.classList.add("sent");
+          sp.textContent = "✓";
+          sp.title = "Локально";
+        }
+        return sp;
+      }
+
+      function renderFeed() {
+        feed.innerHTML = "";
+        const visibleMsgs = state.msgs.filter((m) => {
+          if (m.deletedForMe || state.deletedIds.has(m.id)) return false;
+          return m.room === state.room && !m.directFile;
+        });
+
+        let lastDate = "";
+        visibleMsgs.forEach((m) => {
+          const dLabel = formatDateLabel(m.tsMs);
+          if (dLabel !== lastDate) {
+            lastDate = dLabel;
+            const sep = document.createElement("div");
+            sep.className = "date-sep";
+            sep.textContent = dLabel;
+            feed.appendChild(sep);
+          }
+
+          const out = m.dir === "out";
+          const accentKey = out ? (state.room === "all" ? (m.to || "all") : state.room) : (m.sender || "ari");
+          const accentColor = getAgentColor(accentKey);
+
+          const row = document.createElement("div");
+          row.className = "msg " + (out ? "out" : "in") + (state.contextMsgId === m.id ? " selected" : "");
+          row.dataset.mid = m.id;
+
+          const bub = document.createElement("div");
+          bub.className = "bubble";
+          if (out) bub.style.borderRightColor = accentColor;
+          else bub.style.borderLeftColor = accentColor;
+
+          if (!out || state.room === "all") {
+            const meta = document.createElement("div");
+            meta.className = "meta";
+            meta.style.color = out ? accentColor : getAgentColor(m.sender);
+            if (out) {
+              const ag = AGENTS[m.to];
+              const toLabel = m.to === "all" ? "📢 Всем" : ((ag ? ag.icon + " " : "") + (ag ? ag.name : m.to));
+              meta.textContent = "Саша → " + toLabel;
+            } else {
+              meta.textContent = getSenderLabel(m.sender);
+            }
+            if (m.forwardedFrom) {
+              const pill = document.createElement("span");
+              pill.className = "tag-pill";
+              pill.textContent = "↪ переслано · " + m.forwardedFrom;
+              meta.appendChild(pill);
+            }
+            bub.appendChild(meta);
+          } else if (m.forwardedFrom) {
+            const meta = document.createElement("div");
+            meta.className = "meta";
+            meta.style.color = "var(--muted)";
+            meta.textContent = "↪ Переслано · " + m.forwardedFrom;
+            bub.appendChild(meta);
+          }
+
+          if (m.replyTo) {
+            const qBox = document.createElement("div");
+            qBox.className = "quote-box";
+            qBox.onclick = (e) => {
+              e.stopPropagation();
+              scrollToMessage(m.replyTo.id);
+            };
+
+            const qWho = document.createElement("div");
+            qWho.className = "quote-who";
+            qWho.textContent = m.replyTo.senderName;
+
+            const qTxt = document.createElement("div");
+            qTxt.className = "quote-txt";
+            qTxt.textContent = m.replyTo.text;
+
+            qBox.appendChild(qWho);
+            qBox.appendChild(qTxt);
+            bub.appendChild(qBox);
+          }
+
+          if (m.file) {
+            const mediaSrc = getMediaSrc(m.file);
+            if (!mediaSrc && m.file.mediaKey && !m.file._hydrating) {
+              m.file._hydrating = true;
+              getBlobFromIdb(m.file.mediaKey).then((blob) => {
+                m.file._hydrating = false;
+                if (blob && setPreviewUrlForFile(m.file, blob)) {
+                  renderFeed();
+                }
+              }).catch(() => { m.file._hydrating = false; });
+            }
+            if (isImageFile(m.file) && mediaSrc) {
+              const im = document.createElement("img");
+              im.className = "img-preview";
+              im.src = mediaSrc;
+              im.alt = m.file.name || "image";
+              im.onclick = (e) => {
+                e.stopPropagation();
+                openImageModal(m);
+              };
+              bub.appendChild(im);
+            } else if (isVideoFile(m.file) && mediaSrc) {
+              const vWrap = document.createElement("div");
+              vWrap.className = "video-wrap";
+              const vid = document.createElement("video");
+              vid.className = "video-preview";
+              vid.src = mediaSrc;
+              vid.controls = true;
+              vid.playsInline = true;
+              vid.preload = "metadata";
+              vid.onclick = (e) => e.stopPropagation();
+              vWrap.appendChild(vid);
+
+              const fsBtn = document.createElement("button");
+              fsBtn.type = "button";
+              fsBtn.className = "fs-btn";
+              fsBtn.textContent = "⛶ На весь экран";
+              fsBtn.onclick = (e) => {
+                e.stopPropagation();
+                openVideoModal(m);
+              };
+              vWrap.appendChild(fsBtn);
+              bub.appendChild(vWrap);
+            }
+
+            const fCard = document.createElement("div");
+            fCard.className = "file-card";

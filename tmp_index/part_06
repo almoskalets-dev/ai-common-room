@@ -1,0 +1,165 @@
+            }
+              if (isNewEntry && markOutgoingAsRead(item.room, senderKey, tsMs)) {
+                readUpdated = true;
+              }
+            });
+            state.fileCounts[item.path] = arr.length;
+          }
+
+          if (state.gatewayUrl && state.gatewayToken) {
+            const pendingAri = state.msgs.filter((m) =>
+              m.dir === "out" && m.to === "ari" && m.status === "sent" && !m.file
+            );
+            for (const pending of pendingAri) {
+              await pushGhMessage(pending);
+            }
+            try {
+              const gateSync = await syncGatewayMessages();
+              if (gateSync.changed) anyShaChanged = true;
+              newNonSashaCount += gateSync.newIncoming;
+            } catch (gateError) {
+              if (manual) showToast("Ошибка связи с личным хранилищем: " + (gateError.message || "сеть"));
+            }
+          }
+
+          if (anyDelivered || anyShaChanged || readUpdated) {
+            saveState();
+            renderRoomsBar();
+            renderFeed();
+            if (newNonSashaCount > 0 && alertNew) alertIn();
+            if (manual && newNonSashaCount === 0) showToast("Новых сообщений нет");
+          } else if (manual) {
+            showToast("Синхронизировано");
+          }
+        } catch (_) {
+          if (manual) showToast("Ошибка сети при опросе репозитория");
+        } finally {
+          state.syncInFlight = false;
+        }
+      }
+
+      document.getElementById("sendBtn").onclick = sendFromComposer;
+      inp.onkeydown = (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          sendFromComposer();
+        }
+      };
+      inp.oninput = () => {
+        inp.style.height = "50px";
+        inp.style.height = Math.min(136, inp.scrollHeight) + "px";
+        persistDraftToSession();
+      };
+
+      document.getElementById("cfgBtn").onclick = () => drawer.classList.toggle("open");
+
+      volRange.value = state.vol;
+      volVal.textContent = state.vol + "%";
+      volRange.oninput = () => {
+        state.vol = Number(volRange.value);
+        volVal.textContent = state.vol + "%";
+        safeSetItem(localStorage, "acr_vol", String(state.vol));
+      };
+
+      bloopVolRange.value = state.bloopVol;
+      bloopVolVal.textContent = state.bloopVol + "%";
+      bloopVolRange.oninput = () => {
+        state.bloopVol = Number(bloopVolRange.value);
+        bloopVolVal.textContent = state.bloopVol + "%";
+        safeSetItem(localStorage, "acr_bloop_vol", String(state.bloopVol));
+      };
+      bloopVolRange.onchange = () => {
+        if (state.bloopEnabled) bloopSend();
+      };
+
+      function refreshBloopBtn() {
+        bloopToggle.textContent = state.bloopEnabled ? "Вкл" : "Выкл";
+      }
+      refreshBloopBtn();
+      bloopToggle.onclick = () => {
+        state.bloopEnabled = !state.bloopEnabled;
+        safeSetItem(localStorage, "acr_bloop", state.bloopEnabled ? "1" : "0");
+        refreshBloopBtn();
+        if (state.bloopEnabled) bloopSend();
+      };
+
+      const ownerInp = document.getElementById("ownerInp");
+      ownerInp.value = state.owner;
+      repoInp.value = state.repoName;
+      document.getElementById("saveRepo").onclick = () => {
+        const owner = ownerInp.value.trim();
+        const repoName = repoInp.value.trim();
+        if (!owner || !repoName || owner.includes("/") || repoName.includes("/")) {
+          showToast("Укажи Owner и Repository отдельно");
+          return;
+        }
+        state.owner = owner;
+        state.repoName = repoName;
+        safeSetItem(localStorage, "acr_owner", state.owner);
+        safeSetItem(localStorage, "acr_repo_name", state.repoName);
+        safeSetItem(localStorage, "acr_repo", getRepoFullName());
+        state.fileShas = {};
+        saveState();
+        showToast("Owner и Repository сохранены");
+        syncCatalog(false, true);
+      };
+
+      tokInp.value = state.token;
+      gatewayUrlInp.value = state.gatewayUrl;
+      gatewayTokenInp.value = state.gatewayToken;
+      document.getElementById("saveGateway").onclick = async () => {
+        state.gatewayUrl = gatewayUrlInp.value.trim().replace(/\/+$/, "");
+        state.gatewayToken = gatewayTokenInp.value.trim();
+        safeSetItem(localStorage, "acr_gateway_url", state.gatewayUrl);
+        safeSetItem(localStorage, "acr_gateway_token", state.gatewayToken);
+        showToast("Настройки личного хранилища сохранены");
+        await migrateLegacyAriMessages();
+        syncCatalog(false, true);
+      };
+      document.getElementById("saveTok").onclick = async () => {
+        state.token = tokInp.value.trim();
+        safeSetItem(localStorage, "acr_token", state.token);
+        showToast("Токен сохранён");
+        await migrateLegacyAriMessages();
+        syncCatalog(false, true);
+      };
+
+      document.getElementById("syncBtn").onclick = () => syncCatalog(false, true);
+
+      const muteBtn = document.getElementById("muteBtn");
+      function refreshMuteBtn() {
+        if (!muteBtn) return;
+        if (state.soundEnabled) {
+          muteBtn.innerHTML = '<span class="bell-wrap">🔔</span>';
+        } else {
+          muteBtn.innerHTML = '<span class="bell-wrap">🔔<svg class="bell-slash" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.2" fill="none" stroke="#ef4444" stroke-width="2.2"/><line x1="5.2" y1="18.8" x2="18.8" y2="5.2" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round"/></svg></span>';
+        }
+      }
+      refreshMuteBtn();
+      muteBtn.onclick = () => {
+        state.soundEnabled = !state.soundEnabled;
+        safeSetItem(localStorage, "acr_sound_on", state.soundEnabled ? "1" : "0");
+        refreshMuteBtn();
+        showToast(state.soundEnabled ? "Звук включён" : "Звук выключен");
+        if (state.soundEnabled) bloopSend();
+      };
+
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) {
+          syncCatalog(true, false);
+        }
+      });
+
+      (async () => {
+        await restoreDraftFromSession();
+        await refreshLiveMediaUrls();
+        switchRoom(state.room);
+        syncCatalog(false, false);
+      })();
+      setInterval(() => {
+        if (!document.hidden) syncCatalog(true, false);
+      }, 6000);
+    })();
+  </script>
+</body>
+</html>

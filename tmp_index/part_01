@@ -1,0 +1,338 @@
+    }
+
+    .toast {
+      position: fixed; bottom: 96px; left: 50%; transform: translateX(-50%);
+      background: #102b21; color: #ecfdf5; border: 1.5px solid var(--neon-green);
+      box-shadow: 0 0 10px rgba(16, 185, 129, 0.28);
+      padding: 10px 18px; border-radius: 20px; font-size: 17px; font-weight: 600;
+      z-index: 60; opacity: 0; pointer-events: none; transition: opacity 0.2s ease;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="top-left">
+        <span id="roomDot" class="room-badge"></span>
+        <span id="roomTitle" class="title">Общий чат</span>
+      </div>
+      <div class="actions">
+        <button id="muteBtn" class="btn" type="button" title="Быстро вкл/выкл звук">🔔</button>
+        <button id="syncBtn" class="btn" type="button" title="Синхронизировать">↻</button>
+        <button id="cfgBtn" class="btn" type="button" title="Настройки">⚙</button>
+      </div>
+    </header>
+
+    <nav id="roomsBar" class="rooms-bar" aria-label="Окна чатов"></nav>
+
+    <div id="pairBar" class="pair-bar" aria-hidden="true"></div>
+
+    <section id="drawer" class="drawer">
+      <div class="row">
+        <label for="volRange"><strong>Громкость входящего:</strong> <span id="volVal">85%</span></label>
+        <input id="volRange" type="range" min="5" max="100" value="85" />
+      </div>
+      <div class="row">
+        <label for="bloopVolRange"><strong>Громкость бульканья:</strong> <span id="bloopVolVal">75%</span></label>
+        <input id="bloopVolRange" type="range" min="5" max="100" value="75" />
+      </div>
+      <div class="row">
+        <label for="bloopToggle"><strong>Звук отправки (бульканье):</strong></label>
+        <button id="bloopToggle" class="btn" type="button">Вкл</button>
+      </div>
+      <div class="row">
+        <input id="ownerInp" type="text" placeholder="GitHub owner (almoskalets-dev)" />
+        <input id="repoInp" type="text" placeholder="Repository (ai-common-room)" />
+        <button id="saveRepo" class="btn" type="button">Ок</button>
+      </div>
+      <div class="row">
+        <input id="tokInp" type="password" placeholder="GitHub Token (публичные сообщения)" />
+        <button id="saveTok" class="btn" type="button">Ок</button>
+      </div>
+      <div class="row">
+        <input id="gatewayUrlInp" type="url" placeholder="Common Room Gate URL" />
+        <input id="gatewayTokenInp" type="password" placeholder="Gate API key" />
+        <button id="saveGateway" class="btn" type="button">Ок</button>
+      </div>
+    </section>
+
+    <main id="feed" class="feed"></main>
+
+    <footer class="composer">
+      <div id="attachBanner" class="attach-banner">
+        <div class="attach-info">
+          <div id="attachTitle" class="attach-title">Ответ</div>
+          <div id="attachPreview" class="attach-preview"></div>
+        </div>
+        <button id="attachClose" class="attach-close" type="button" title="Отменить">✕</button>
+      </div>
+
+      <div id="targetsWrap" class="targets-wrap">
+        <div id="targetsHint" class="targets-hint">Кому отправить:</div>
+        <div id="targets" class="targets"></div>
+      </div>
+
+      <input id="galInp" type="file" accept="image/*,video/*" style="display:none" />
+      <input id="fileInp" type="file" accept="*/*" style="display:none" />
+
+      <div class="bar">
+        <button id="clipBtn" class="clip-btn" type="button" title="Прикрепить"><span style="color:#ffffff;filter:grayscale(1) brightness(1.8);">📎</span></button>
+        <textarea id="inp" rows="1" placeholder="Напиши или надиктуй..."></textarea>
+        <button id="sendBtn" class="send" type="button" title="Отправить">➤</button>
+      </div>
+    </footer>
+  </div>
+
+  <div id="ctxBackdrop" class="ctx-backdrop">
+    <div class="ctx-sheet" role="menu">
+      <button id="ctxReply" class="ctx-item" type="button">↩ Ответить</button>
+      <button id="ctxForward" class="ctx-item" type="button">↪ Переслать</button>
+      <button id="ctxCopy" class="ctx-item" type="button">📋 Копировать</button>
+      <div class="ctx-sep"></div>
+      <button id="ctxDelete" class="ctx-item danger" type="button">🗑 Удалить</button>
+    </div>
+  </div>
+
+  <div id="modalBackdrop" class="modal-backdrop">
+    <div id="modalCard" class="modal-card"></div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const AGENTS = {
+        ari:    { name: "Ари",    icon: "🧝‍♀️", color: "#10b981", short: "Ари" },
+        jemka:  { name: "Джемке", icon: "👾", color: "#3b82f6", short: "Джемка" },
+        nori:   { name: "Нори",   icon: "🦋", color: "#eab308", short: "Нори" },
+        gemini: { name: "Gemini", icon: "🔮", color: "#a855f7", short: "Gemini" }
+      };
+
+      const ROOMS = {
+        all:    { id: "all",    title: "Общий чат", tabLabel: "Всем",   icon: "📢", color: "#ec4899" },
+        ari:    { id: "ari",    title: "Ари",       tabLabel: "Ари",    icon: "🧝‍♀️", color: "#10b981" },
+        jemka:  { id: "jemka",  title: "Джемке",    tabLabel: "Джемка", icon: "👾", color: "#3b82f6" },
+        nori:   { id: "nori",   title: "Нори",      tabLabel: "Нори",   icon: "🦋", color: "#eab308" },
+        gemini: { id: "gemini", title: "Gemini",    tabLabel: "Gemini", icon: "🔮", color: "#a855f7" }
+      };
+
+      const PAIR_FILES = [
+        "djemka_ari.json",
+        "djemka_nori.json",
+        "djemka_gemini.json",
+        "ari_nori.json",
+        "ari_gemini.json",
+        "nori_gemini.json"
+      ];
+
+      const ROOM_ORDER = ["all", "ari", "jemka", "nori", "gemini"];
+      const TARGET_ORDER = ["ari", "jemka", "nori", "gemini", "all"];
+
+      function safeParse(raw, fallback) {
+        try {
+          const v = JSON.parse(raw);
+          return v ?? fallback;
+        } catch (_) {
+          return fallback;
+        }
+      }
+
+      function safeGetItem(storage, key, fallback = null) {
+        try {
+          const val = storage.getItem(key);
+          return val === null ? fallback : val;
+        } catch (_) {
+          return fallback;
+        }
+      }
+
+      function safeSetItem(storage, key, val) {
+        try {
+          storage.setItem(key, val);
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      const state = {
+        room: safeGetItem(localStorage, "acr_room", "all"),
+        target: safeGetItem(localStorage, "acr_target", "ari"),
+        directMode: safeGetItem(localStorage, "acr_direct_mode", "sasha"),
+        owner: safeGetItem(localStorage, "acr_owner", (safeGetItem(localStorage, "acr_repo", "almoskalets-dev/ai-common-room").split("/")[0] || "almoskalets-dev")),
+        repoName: safeGetItem(localStorage, "acr_repo_name", (safeGetItem(localStorage, "acr_repo", "almoskalets-dev/ai-common-room").split("/")[1] || "ai-common-room")),
+        token: safeGetItem(localStorage, "acr_token", ""),
+        gatewayUrl: safeGetItem(localStorage, "acr_gateway_url", "https://common-room-gate.al-moskalets.workers.dev"),
+        gatewayToken: safeGetItem(localStorage, "acr_gateway_token", ""),
+        soundEnabled: safeGetItem(localStorage, "acr_sound_on", "1") !== "0",
+        vol: Number(safeGetItem(localStorage, "acr_vol", "85")),
+        bloopVol: Number(safeGetItem(localStorage, "acr_bloop_vol", "75")),
+        bloopEnabled: safeGetItem(localStorage, "acr_bloop", "1") !== "0",
+        fileShas: safeParse(safeGetItem(localStorage, "acr_file_shas", "{}"), {}),
+        fileCounts: safeParse(safeGetItem(localStorage, "acr_file_counts", "{}"), {}),
+        deletedIds: new Set(safeParse(safeGetItem(localStorage, "acr_deleted_ids", "[]"), [])),
+        msgs: safeParse(safeGetItem(localStorage, "acr_msgs", "[]"), []),
+        unread: safeParse(safeGetItem(localStorage, "acr_unread", '{"all":0,"ari":0,"jemka":0,"nori":0,"gemini":0}'), { all: 0, ari: 0, jemka: 0, nori: 0, gemini: 0 }),
+        replyTo: null,
+        forwardMsg: null,
+        attachedFile: null,
+        contextMsgId: null,
+        syncInFlight: false
+      };
+
+      if (!ROOMS[state.room]) state.room = "all";
+      if (!String(state.gatewayUrl || "").trim()) state.gatewayUrl = "https://common-room-gate.al-moskalets.workers.dev";
+      state.directMode = "sasha";
+      function getRepoFullName() { return String(state.owner || "").trim() + "/" + String(state.repoName || "").trim(); }
+      if (!Number.isFinite(state.vol)) state.vol = 85;
+      if (!Number.isFinite(state.bloopVol)) state.bloopVol = 75;
+
+      const feed = document.getElementById("feed");
+      const roomsBar = document.getElementById("roomsBar");
+      const pairBar = document.getElementById("pairBar");
+      const targetsHint = document.getElementById("targetsHint");
+      const targets = document.getElementById("targets");
+      const inp = document.getElementById("inp");
+      const galInp = document.getElementById("galInp");
+      const fileInp = document.getElementById("fileInp");
+      const drawer = document.getElementById("drawer");
+      const volRange = document.getElementById("volRange");
+      const volVal = document.getElementById("volVal");
+      const bloopVolRange = document.getElementById("bloopVolRange");
+      const bloopVolVal = document.getElementById("bloopVolVal");
+      const bloopToggle = document.getElementById("bloopToggle");
+      const repoInp = document.getElementById("repoInp");
+      const tokInp = document.getElementById("tokInp");
+      const gatewayUrlInp = document.getElementById("gatewayUrlInp");
+      const gatewayTokenInp = document.getElementById("gatewayTokenInp");
+      const roomTitle = document.getElementById("roomTitle");
+      const roomDot = document.getElementById("roomDot");
+      const attachBanner = document.getElementById("attachBanner");
+      const attachTitle = document.getElementById("attachTitle");
+      const attachPreview = document.getElementById("attachPreview");
+      const ctxBackdrop = document.getElementById("ctxBackdrop");
+      const modalBackdrop = document.getElementById("modalBackdrop");
+      const modalCard = document.getElementById("modalCard");
+      const toastEl = document.getElementById("toast");
+
+      let toastTimer = null;
+      function showToast(msg) {
+        if (!toastEl) return;
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2200);
+      }
+
+      let audioCtx = null;
+      function getCtx() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) {
+            try { audioCtx = new AC(); } catch (_) { audioCtx = null; }
+          }
+        }
+        if (audioCtx && audioCtx.state === "suspended") {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function bloopSend() {
+        if (!state.soundEnabled || !state.bloopEnabled) return;
+        const a = getCtx();
+        if (!a) return;
+        try {
+          const t = a.currentTime;
+          const lvl = Math.max(0.02, (state.bloopVol / 100) * 0.42);
+          const o = a.createOscillator();
+          const g = a.createGain();
+          o.type = "sine";
+          o.frequency.setValueAtTime(210, t);
+          o.frequency.exponentialRampToValueAtTime(540, t + 0.095);
+          g.gain.setValueAtTime(0.001, t);
+          g.gain.linearRampToValueAtTime(lvl, t + 0.012);
+          g.gain.exponentialRampToValueAtTime(0.0008, t + 0.11);
+          o.connect(g);
+          g.connect(a.destination);
+          o.start(t);
+          o.stop(t + 0.12);
+        } catch (_) {}
+      }
+
+      function alertIn() {
+        if (!state.soundEnabled) return;
+        const a = getCtx();
+        if (!a) return;
+        try {
+          const gainLvl = Math.max(0.03, (state.vol / 100) * 0.85);
+          [[784, 0, 0.14], [1046.5, 0.15, 0.16], [1318.5, 0.32, 0.25]].forEach(([f, d, dur]) => {
+            const t = a.currentTime + d;
+            const o = a.createOscillator();
+            const g = a.createGain();
+            o.type = "triangle";
+            o.frequency.setValueAtTime(f, t);
+            g.gain.setValueAtTime(0.001, t);
+            g.gain.linearRampToValueAtTime(gainLvl, t + 0.015);
+            g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+            o.connect(g);
+            g.connect(a.destination);
+            o.start(t);
+            o.stop(t + dur + 0.02);
+          });
+        } catch (_) {}
+      }
+
+      function sanitizeFileForStorage(file) {
+        if (!file) return null;
+        return {
+          name: file.name || "file",
+          size: file.size || 0,
+          mime: file.mime || "application/octet-stream",
+          mediaKey: file.mediaKey || null,
+          ghPath: file.ghPath || null,
+          downloadUrl: file.downloadUrl || null,
+          dataUrl: (!file.mediaKey && file.dataUrl && file.dataUrl.length <= 220000) ? file.dataUrl : undefined
+        };
+      }
+
+      function saveState() {
+        try {
+          const slimMsgs = state.msgs.slice(-220).map((m) => {
+            const copy = { ...m };
+            delete copy._hydrating;
+            if (copy.file) {
+              const keepDataUrl = !copy.file.mediaKey && copy.file.dataUrl && copy.file.dataUrl.length <= 220000;
+              copy.file = {
+                name: copy.file.name,
+                size: copy.file.size,
+                mime: copy.file.mime,
+                mediaKey: copy.file.mediaKey || null,
+                ghPath: copy.file.ghPath || null,
+                downloadUrl: copy.file.downloadUrl || null,
+                ...(keepDataUrl ? { dataUrl: copy.file.dataUrl } : {})
+              };
+            }
+            return copy;
+          });
+          safeSetItem(localStorage, "acr_room", state.room);
+          safeSetItem(localStorage, "acr_target", state.target);
+          safeSetItem(localStorage, "acr_direct_mode", state.directMode);
+          safeSetItem(localStorage, "acr_msgs", JSON.stringify(slimMsgs));
+          safeSetItem(localStorage, "acr_unread", JSON.stringify(state.unread));
+          safeSetItem(localStorage, "acr_file_shas", JSON.stringify(state.fileShas));
+          safeSetItem(localStorage, "acr_file_counts", JSON.stringify(state.fileCounts));
+          safeSetItem(localStorage, "acr_deleted_ids", JSON.stringify(Array.from(state.deletedIds).slice(-400)));
+        } catch (_) {}
+      }
+
+      function formatTimeShort(tsMs) {
+        const d = new Date(tsMs || Date.now());
+        if (!Number.isFinite(d.getTime())) return "";
+        return d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+      }
+
+ 

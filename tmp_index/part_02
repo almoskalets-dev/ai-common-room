@@ -1,0 +1,376 @@
+     function formatDateLabel(tsMs) {
+        const d = new Date(tsMs || Date.now());
+        if (!Number.isFinite(d.getTime())) return "Сегодня";
+        const now = new Date();
+        const todayStr = now.toDateString();
+        const yest = new Date(now);
+        yest.setDate(now.getDate() - 1);
+        if (d.toDateString() === todayStr) return "Сегодня";
+        if (d.toDateString() === yest.toDateString()) return "Вчера";
+        return d.toLocaleDateString("ru-RU", {
+          day: "2-digit",
+          month: "long",
+          year: now.getFullYear() !== d.getFullYear() ? "numeric" : undefined
+        });
+      }
+
+      function formatBytes(bytes) {
+        if (typeof bytes !== "number" || !Number.isFinite(bytes) || bytes <= 0) return "";
+        if (bytes < 1024) return bytes + " Б";
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " КБ";
+        return (bytes / (1024 * 1024)).toFixed(1) + " МБ";
+      }
+
+      function isImageFile(file) {
+        if (!file) return false;
+        const mime = (file.mime || "").toLowerCase();
+        const name = (file.name || "").toLowerCase();
+        return mime.startsWith("image/") || /\.(png|jpe?g|gif|webp|bmp|svg)$/.test(name);
+      }
+
+      function isVideoFile(file) {
+        if (!file) return false;
+        const mime = (file.mime || "").toLowerCase();
+        const name = (file.name || "").toLowerCase();
+        return mime.startsWith("video/") || /\.(mp4|mov|webm|mkv|3gp|m4v)$/.test(name);
+      }
+
+      function fileIconByName(name) {
+        const n = (name || "").toLowerCase();
+        if (/\.(png|jpe?g|gif|webp|bmp|svg)$/.test(n)) return "🖼";
+        if (/\.(mp4|mov|webm|mkv|3gp|m4v)$/.test(n)) return "🎬";
+        if (/\.(mp3|wav|ogg|m4a|flac)$/.test(n)) return "🎵";
+        if (/\.(zip|rar|7z|tar|gz|xz)$/.test(n)) return "🗜";
+        if (/\.(pdf)$/.test(n)) return "📕";
+        if (/\.(py|js|html|css|json|md|txt|csv|sh|apk)$/.test(n)) return "📄";
+        return "📎";
+      }
+
+      function normalizeAgentKey(raw) {
+        const s = String(raw || "").trim().toLowerCase();
+        if (s.includes("саш") || s === "sasha") return "sasha";
+        if (s.includes("ар") || s === "ari") return "ari";
+        if (s.includes("джем") || s === "jemka") return "jemka";
+        if (s.includes("нор") || s === "nori") return "nori";
+        if (s.includes("gem")) return "gemini";
+        if (s === "all" || s.includes("всем") || s.includes("общ")) return "all";
+        return s || "ari";
+      }
+
+      function getSenderLabel(senderKey) {
+        const k = normalizeAgentKey(senderKey);
+        if (k === "sasha") return "Саша";
+        if (AGENTS[k]) return AGENTS[k].icon + " " + AGENTS[k].name;
+        return senderKey || "Участник";
+      }
+
+      function getAgentColor(key) {
+        const k = normalizeAgentKey(key);
+        if (AGENTS[k]) return AGENTS[k].color;
+        if (ROOMS[k]) return ROOMS[k].color;
+        return "#10b981";
+      }
+
+      function renderRoomsBar() {
+        roomsBar.innerHTML = "";
+        ROOM_ORDER.forEach((rk) => {
+          const rm = ROOMS[rk];
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "rbtn" + (state.room === rk ? " active" : "");
+          b.style.borderColor = state.room === rk ? rm.color : "rgba(16, 185, 129, 0.72)";
+
+          const ic = document.createElement("span");
+          ic.textContent = rm.icon;
+          ic.style.fontSize = "18px";
+
+          const lb = document.createElement("span");
+          lb.textContent = rm.tabLabel;
+          lb.style.color = rk === "all" ? "#ffffff" : (state.room === rk ? rm.color : "var(--text)");
+
+          const cnt = state.unread[rk] || 0;
+          const badge = document.createElement("span");
+          badge.className = "badge-num" + (cnt > 0 && state.room !== rk ? " show" : "");
+          badge.textContent = cnt > 99 ? "99+" : String(cnt);
+
+          b.appendChild(ic);
+          b.appendChild(lb);
+          b.appendChild(badge);
+          b.onclick = () => switchRoom(rk);
+          roomsBar.appendChild(b);
+        });
+      }
+
+      function updateHeaderTitle() {
+        const rm = ROOMS[state.room];
+        if (state.room === "all") {
+          roomTitle.textContent = "Общий чат";
+          pairBar.classList.remove("show");
+        } else {
+          pairBar.classList.remove("show");
+          roomTitle.textContent = "Личка · " + rm.title;
+        }
+        roomDot.style.background = rm.color;
+      }
+
+
+      function switchRoom(rk) {
+        if (!ROOMS[rk]) rk = "all";
+        state.room = rk;
+        if (rk !== "all") {
+          state.target = rk;
+        }
+        state.unread[rk] = 0;
+        clearAttachment();
+        updateHeaderTitle();
+        renderTargets();
+        saveState();
+        renderRoomsBar();
+        renderFeed();
+      }
+
+      function renderTargets() {
+        const activeTarget = state.room === "all" ? state.target : state.room;
+        const activeMeta = activeTarget === "all" ? ROOMS.all : AGENTS[activeTarget];
+        targetsHint.textContent = "Кому: " + (activeMeta ? (activeMeta.icon + " " + activeMeta.name) : activeTarget) +
+          (state.room !== "all" ? " (нажми любую кнопку, чтобы переключиться)" : "");
+
+        targets.innerHTML = "";
+        TARGET_ORDER.forEach((tk) => {
+          const isAll = tk === "all";
+          const meta = isAll ? { name: "Всем", icon: "📢", color: "#ec4899" } : AGENTS[tk];
+          const isSelected = activeTarget === tk;
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "tbtn" + (isSelected ? " active" : "");
+          b.style.borderColor = meta.color;
+          if (isSelected) {
+            b.style.background = meta.color;
+            b.style.color = tk === "nori" ? "#111" : "#fff";
+          }
+          b.textContent = meta.icon + " " + meta.name;
+          b.onclick = () => {
+            state.target = tk;
+            if (state.room !== "all" && state.room !== tk) {
+              switchRoom(tk);
+              return;
+            }
+            saveState();
+            renderTargets();
+          };
+          targets.appendChild(b);
+        });
+      }
+
+      function setAttachment(mode, payload) {
+        state.replyTo = mode === "reply" ? payload : null;
+        state.forwardMsg = mode === "forward" ? payload : null;
+        if (mode === "reply" && payload) {
+          state.attachedFile = null;
+          attachBanner.style.borderLeftColor = getAgentColor(payload.sender);
+          attachTitle.textContent = "Ответ на " + payload.senderName;
+          attachPreview.textContent = payload.text || (payload.fileName ? "📎 " + payload.fileName : "");
+          attachBanner.classList.add("show");
+          inp.focus();
+        } else if (mode === "forward" && payload) {
+          state.attachedFile = null;
+          attachBanner.style.borderLeftColor = "#ec4899";
+          attachTitle.textContent = "Переслать (от " + payload.senderName + ") — выбери окно и жми ➤";
+          attachPreview.textContent = payload.text || (payload.fileName ? "📎 " + payload.fileName : "");
+          attachBanner.classList.add("show");
+        } else if (mode === "file" && payload) {
+          attachBanner.style.borderLeftColor = "#10b981";
+          const isImg = isImageFile(payload);
+          const isVid = isVideoFile(payload);
+          attachTitle.textContent = isImg ? "Фото готово к отправке" : (isVid ? "Видео готово к отправке" : "Файл готов к отправке");
+          attachPreview.textContent = (payload.name || (isImg ? "Фото" : (isVid ? "Видео" : "Файл"))) + (payload.size ? " · " + formatBytes(payload.size) : "");
+          attachBanner.classList.add("show");
+        } else {
+          clearAttachment();
+        }
+        persistDraftToSession();
+      }
+
+      function clearAttachment() {
+        state.replyTo = null;
+        state.forwardMsg = null;
+        state.attachedFile = null;
+        fileInp.value = "";
+        galInp.value = "";
+        attachBanner.classList.remove("show");
+        persistDraftToSession();
+      }
+
+      document.getElementById("attachClose").onclick = clearAttachment;
+
+      let mediaDbPromise = null;
+      function openMediaDb() {
+        if (mediaDbPromise) return mediaDbPromise;
+        mediaDbPromise = new Promise((resolve) => {
+          try {
+            if (!window.indexedDB) return resolve(null);
+            const req = indexedDB.open("acr_media_store_v1", 1);
+            req.onupgradeneeded = () => {
+              const db = req.result;
+              if (!db.objectStoreNames.contains("blobs")) {
+                db.createObjectStore("blobs");
+              }
+            };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => resolve(null);
+          } catch (_) {
+            resolve(null);
+          }
+        });
+        return mediaDbPromise;
+      }
+
+      async function saveBlobToIdb(key, blob) {
+        if (!key || !blob) return;
+        const db = await openMediaDb();
+        if (!db) return;
+        return new Promise((resolve) => {
+          try {
+            const tx = db.transaction("blobs", "readwrite");
+            tx.objectStore("blobs").put(blob, key);
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => resolve(false);
+          } catch (_) {
+            resolve(false);
+          }
+        });
+      }
+
+      async function getBlobFromIdb(key) {
+        if (!key) return null;
+        const db = await openMediaDb();
+        if (!db) return null;
+        return new Promise((resolve) => {
+          try {
+            const tx = db.transaction("blobs", "readonly");
+            const req = tx.objectStore("blobs").get(key);
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => resolve(null);
+          } catch (_) {
+            resolve(null);
+          }
+        });
+      }
+
+      function setPreviewUrlForFile(fileObj, blob) {
+        if (!fileObj || !blob) return false;
+        try {
+          const nextUrl = URL.createObjectURL(blob);
+          if (fileObj.previewUrl && fileObj.previewUrl.startsWith("blob:")) {
+            try { URL.revokeObjectURL(fileObj.previewUrl); } catch (_) {}
+          }
+          fileObj.previewUrl = nextUrl;
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      async function refreshLiveMediaUrls() {
+        let touched = false;
+        if (state.attachedFile && state.attachedFile.mediaKey) {
+          const blob = await getBlobFromIdb(state.attachedFile.mediaKey);
+          if (blob && setPreviewUrlForFile(state.attachedFile, blob)) touched = true;
+        }
+        for (const m of state.msgs) {
+          if (m.file && m.file.mediaKey) {
+            const blob = await getBlobFromIdb(m.file.mediaKey);
+            if (blob && setPreviewUrlForFile(m.file, blob)) touched = true;
+          }
+        }
+        if (touched) renderFeed();
+      }
+
+      function persistDraftToSession() {
+        try {
+          const draft = {
+            text: inp.value || "",
+            replyTo: state.replyTo || null,
+            forwardMsg: state.forwardMsg || null,
+            attachedMeta: state.attachedFile ? {
+              name: state.attachedFile.name,
+              size: state.attachedFile.size,
+              mime: state.attachedFile.mime,
+              mediaKey: state.attachedFile.mediaKey || "",
+              ghPath: state.attachedFile.ghPath || null,
+              downloadUrl: state.attachedFile.downloadUrl || null,
+              dataUrl: (!state.attachedFile.mediaKey && state.attachedFile.dataUrl && state.attachedFile.dataUrl.length <= 1500000) ? state.attachedFile.dataUrl : ""
+            } : null
+          };
+          safeSetItem(sessionStorage, "acr_draft_v1", JSON.stringify(draft));
+        } catch (_) {}
+      }
+
+      async function restoreDraftFromSession() {
+        try {
+          const raw = safeGetItem(sessionStorage, "acr_draft_v1", null);
+          if (!raw) return;
+          const draft = JSON.parse(raw);
+          if (!draft) return;
+          if (draft.text && !inp.value) {
+            inp.value = draft.text;
+            inp.style.height = "50px";
+            inp.style.height = Math.min(136, inp.scrollHeight) + "px";
+          }
+          if (draft.replyTo && !state.replyTo && !state.forwardMsg && !state.attachedFile) {
+            setAttachment("reply", draft.replyTo);
+          } else if (draft.forwardMsg && !state.forwardMsg && !state.replyTo && !state.attachedFile) {
+            setAttachment("forward", draft.forwardMsg);
+          }
+          if (draft.attachedMeta && !state.attachedFile) {
+            const m = draft.attachedMeta;
+            let restoredUrl = m.dataUrl || "";
+            if (m.mediaKey) {
+              const blob = await getBlobFromIdb(m.mediaKey);
+              if (blob) {
+                try { restoredUrl = URL.createObjectURL(blob); } catch (_) {}
+              }
+            }
+            state.attachedFile = {
+              name: m.name || "file",
+              size: m.size || 0,
+              mime: m.mime || "application/octet-stream",
+              mediaKey: m.mediaKey || "",              ghPath: m.ghPath || null,
+              downloadUrl: m.downloadUrl || null,
+              dataUrl: m.dataUrl || "",
+              previewUrl: restoredUrl,
+              base64: m.dataUrl && m.dataUrl.includes(",") ? m.dataUrl.split(",")[1] : ""
+            };
+            setAttachment("file", state.attachedFile);
+          }
+        } catch (_) {}
+      }
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) {
+          saveState();
+          persistDraftToSession();
+        } else {
+          restoreDraftFromSession().then(() => refreshLiveMediaUrls());
+        }
+      });
+
+      function inferMimeType(file) {
+        const rawMime = (file && file.type ? String(file.type) : "").toLowerCase().trim();
+        const name = (file && file.name ? String(file.name) : "").toLowerCase();
+        if (rawMime && rawMime !== "application/octet-stream" && rawMime !== "text/plain") {
+          return rawMime;
+        }
+        if (/\.(jpe?g)$/.test(name)) return "image/jpeg";
+        if (/\.png$/.test(name)) return "image/png";
+        if (/\.webp$/.test(name)) return "image/webp";
+        if (/\.gif$/.test(name)) return "image/gif";
+        if (/\.mp4$/.test(name)) return "video/mp4";
+        if (/\.mov$/.test(name)) return "video/quicktime";
+        if (/\.webm$/.test(name)) return "video/webm";
+        if (/\.pdf$/.test(name)) return "application/pdf";
+        if (/\.zip$/.test(name)) return "application/zip";
+        return rawMime || "application/octet-stream";
+      }
+
+      function arrayBufferToBase64(buf) {
