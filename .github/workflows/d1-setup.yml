@@ -3,6 +3,9 @@ name: Setup D1
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   setup:
     runs-on: ubuntu-latest
@@ -14,28 +17,32 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Check credentials
-        run: |
-          npx --yes wrangler@latest --version
-          npx --yes wrangler@latest whoami || true
       - name: Create database and read its ID
         run: |
-          set -o pipefail
-          npx --yes wrangler@latest d1 list > list.txt 2>&1 || true
-          echo '--- existing databases ---'
-          cat list.txt
           npx --yes wrangler@latest d1 create common-room-gate > create.txt 2>&1 || true
-          echo '--- create output ---'
           cat create.txt
           ID=$(grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' create.txt | head -1)
           if [ -z "$ID" ]; then
-            ID=$(grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' list.txt | head -1)
+            npx --yes wrangler@latest d1 list > list.txt 2>&1 || true
+            cat list.txt
+            ID=$(grep -A2 'common-room-gate' list.txt | grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' | head -1)
           fi
           echo "DATABASE_ID=$ID"
-          echo "### D1 database_id: `$ID`" >> "$GITHUB_STEP_SUMMARY"
-          if [ -z "$ID" ]; then
-            echo 'Не удалось получить ID базы. Смотрите вывод выше.' >&2
-            exit 1
-          fi
+          if [ -z "$ID" ]; then echo 'ID not found' >&2; exit 1; fi
+          echo "$ID" > d1_id.txt
+      - name: Write id into wrangler.toml
+        run: |
+          ID=$(cat d1_id.txt)
+          sed -i "s/REPLACE_WITH_CLOUDFLARE_D1_DATABASE_ID/$ID/" wrangler.toml
+          grep database_id wrangler.toml
       - name: Apply migrations
         run: npx --yes wrangler@latest d1 migrations apply common-room-gate --remote
+      - name: Commit database_id
+        run: |
+          rm -f d1_id.txt
+          if git diff --quiet wrangler.toml; then echo 'nothing to commit'; exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add wrangler.toml
+          git commit -m 'Set D1 database_id'
+          git push
