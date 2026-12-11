@@ -1,19 +1,35 @@
-// Russian recipient hint above the target buttons.
+// Compact recipient buttons and Russian recipient hint.
 (function () {
   "use strict";
 
-  function activeTargetName() {
-    const active = Array.from(document.querySelectorAll("#targets .tbtn")).find((button) => button.classList.contains("active"));
-    if (!active) return "Всем";
-    const name = active.querySelector(".t-name");
-    return (name ? name.textContent : active.textContent).trim() || "Всем";
+  const style = document.createElement("style");
+  style.textContent = `
+    #targets .tbtn {
+      min-height: 50px !important; height: 50px !important;
+      padding: 3px 2px !important; gap: 1px !important;
+    }
+    #targets .t-avatar {
+      font-size: 18px !important; height: 19px !important; line-height: 19px !important;
+    }
+    #targets .t-name {
+      font-size: 11.5px !important; line-height: 1 !important;
+    }
+  `;
+  document.head.appendChild(style);
+
+  function activeButton() {
+    return Array.from(document.querySelectorAll("#targets .tbtn")).find((button) => button.classList.contains("active")) || null;
   }
 
   function fixHint() {
     const hint = document.getElementById("targetsHint");
     if (!hint) return;
-    const desired = "Кому: " + activeTargetName() + ". Для переключения нажми любую кнопку.";
-    if (hint.textContent !== desired) hint.textContent = desired;
+    const active = activeButton();
+    const nameEl = active ? active.querySelector(".t-name") : null;
+    const name = (nameEl ? nameEl.textContent : active ? active.textContent : "Всем").trim() || "Всем";
+    const color = active ? getComputedStyle(active).borderTopColor : "#10b981";
+    const desired = 'Кому: <span style="color:' + color + ';font-weight:800">' + name + '</span>. Для переключения нажми любую кнопку.';
+    if (hint.innerHTML !== desired) hint.innerHTML = desired;
   }
 
   document.querySelectorAll("#targets .tbtn").forEach((button) => {
