@@ -125,6 +125,8 @@
     .drawer.open { display: block; }
     .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 11px; }
     .row:last-child { margin-bottom: 0; }
+    .row { flex-wrap: wrap; }
+    .row .btn { flex-shrink: 0; }
     .row label { flex: 1; min-width: 0; }
     .row input[type="range"] { width: 120px; flex-shrink: 0; accent-color: #22c55e; }
     .row input[type="text"], .row input[type="password"] {
