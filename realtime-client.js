@@ -9,10 +9,19 @@ acrLayoutStyle.textContent = `
     line-height: 1.12; white-space: normal !important; overflow: visible !important;
     text-overflow: clip !important; overflow-wrap: anywhere; text-align: center;
   }
-  @media (max-width: 380px) {
-    .tbtn { font-size: 12px !important; min-height: 58px; padding: 6px 1px !important; }
-    .targets { gap: 4px !important; }
+  #clipBtn, #sendBtn {
+    width: 50px !important; height: 50px !important; flex: 0 0 50px !important;
+    padding: 0 !important; box-sizing: border-box !important; position: relative !important;
+    display: inline-flex !important; align-items: center !important; justify-content: center !important;
+    border: 2px solid #eab308 !important; border-radius: 50% !important;
+    background: #10b981 !important; line-height: 1 !important; overflow: visible !important;
+    box-shadow: 0 0 0 2px #8b5e34, 0 0 0 3px rgba(234,179,8,0.18), 0 0 8px rgba(234,179,8,0.30) !important;
   }
+  #clipBtn > span {
+    display: inline-flex !important; align-items: center !important; justify-content: center !important;
+    width: 100% !important; height: 100% !important; line-height: 1 !important; font-size: 20px !important;
+  }
+  #sendBtn { font-size: 20px !important; font-weight: 700 !important; }
 `;
 document.head.appendChild(acrLayoutStyle);
 
