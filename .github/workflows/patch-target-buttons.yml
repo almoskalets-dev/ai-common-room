@@ -1,0 +1,41 @@
+name: Patch target buttons
+on:
+  push:
+    paths:
+      - '.github/workflows/patch-target-buttons.yml'
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Update button layout
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path('index.html')
+          html = path.read_text()
+          old_targets = '.targets { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }'
+          new_targets = '.targets { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }'
+          if old_targets in html:
+              html = html.replace(old_targets, new_targets, 1)
+          start = html.find('.tbtn {')
+          if start != -1:
+              end = html.find('}', start) + 1
+              new_btn = '''.tbtn {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+      border: 1.5px solid var(--neon-green); border-radius: 12px; padding: 7px 2px; min-height: 62px;
+      font-size: 14px; line-height: 1.12; font-weight: 800; color: #fff; background: var(--panel-2);
+      cursor: pointer; opacity: 0.88; text-align: center; white-space: normal; overflow-wrap: anywhere;
+    }'''
+              html = html[:start] + new_btn + html[end:]
+          path.write_text(html)
+          PY
+      - name: Commit layout
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add index.html
+          git commit -m 'Match target button layout to room tabs' || exit 0
+          git push
