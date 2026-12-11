@@ -1,48 +1,32 @@
-// Final UI corrections loaded after the main app.
+// Russian recipient hint above the target buttons.
 (function () {
   "use strict";
 
-  const style = document.createElement("style");
-  style.textContent = `
-    #targets .tbtn:last-child .t-name { font-size: 0 !important; }
-    #targets .tbtn:last-child .t-name::after {
-      content: "Всем"; display: inline-block !important;
-      font-size: 13px !important; font-weight: 800 !important;
-      line-height: 1.05 !important; color: #fff !important;
-    }
-  `;
-  document.head.appendChild(style);
-
-  function fix() {
-    document.querySelectorAll("#targets .tbtn").forEach((button) => {
-      button.type = "button";
-      button.setAttribute("type", "button");
-    });
-
-    document.querySelectorAll("#targets .t-name").forEach((name) => {
-      if (/^(all|on the field|all fields)$/i.test(name.textContent.trim())) {
-        name.textContent = "Всем";
-      }
-    });
-
-    const hint = document.getElementById("targetsHint");
-    if (hint && /(all|field)/i.test(hint.textContent)) {
-      hint.textContent = "Кому отправить:";
-    }
+  function activeTargetName() {
+    const active = Array.from(document.querySelectorAll("#targets .tbtn")).find((button) => button.classList.contains("active"));
+    if (!active) return "Всем";
+    const name = active.querySelector(".t-name");
+    return (name ? name.textContent : active.textContent).trim() || "Всем";
   }
+
+  function fixHint() {
+    const hint = document.getElementById("targetsHint");
+    if (!hint) return;
+    const desired = "Кому: " + activeTargetName() + ". Для переключения нажми любую кнопку.";
+    if (hint.textContent !== desired) hint.textContent = desired;
+  }
+
+  document.querySelectorAll("#targets .tbtn").forEach((button) => {
+    button.type = "button";
+    button.setAttribute("type", "button");
+  });
 
   const root = document.getElementById("targets");
   if (root) {
-    root.addEventListener("click", (event) => {
-      if (event.target.closest(".tbtn")) event.preventDefault();
-    });
-    new MutationObserver(fix).observe(root, { childList: true, subtree: true });
+    new MutationObserver(fixHint).observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+    root.addEventListener("click", () => setTimeout(fixHint, 0), true);
   }
 
-  const hint = document.getElementById("targetsHint");
-  if (hint) new MutationObserver(fix).observe(hint, { childList: true, characterData: true, subtree: true });
-
-  fix();
-  setTimeout(fix, 300);
-  setTimeout(fix, 1200);
+  fixHint();
+  setInterval(fixHint, 500);
 })();
