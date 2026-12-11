@@ -10,15 +10,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: sleep 90
       - run: |
           : > diag.txt
           for r in all ari jemka nori gemini; do
-            code=$(curl -sS -o body.txt -w '%{http_code}' -X POST "https://common-room-gate.al-moskalets.workers.dev/v1/messages" -H "Authorization: Bearer cr7f3k9q2m8x4v6b1n5z0p" -H "Content-Type: application/json" --data "{\"from\":\"Саша\",\"to\":\"$r\",\"room\":\"$r\",\"text\":\"retest $r\"}")
+            code=$(curl -sS -o body.txt -w '%{http_code}' -X POST "https://common-room-gate.al-moskalets.workers.dev/v1/messages" -H "Authorization: Bearer cr7f3k9q2m8x4v6b1n5z0p" -H "Content-Type: application/json" --data "{\"from\":\"Саша\",\"to\":\"$r\",\"room\":\"$r\",\"text\":\"final check $r\"}")
             echo "$r $code $(cat body.txt)" >> diag.txt
           done
           git config user.name github-actions
           git config user.email github-actions@github.com
           git add diag.txt
-          git commit -m 'Room retest results' || exit 0
+          git commit -m 'Final room check' || exit 0
           git push
