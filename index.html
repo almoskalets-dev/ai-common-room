@@ -1762,7 +1762,7 @@
       }
 
       async function pushGhMessage(m) {
-        if (false) { /* ari now uses shared folder path */
+        if (state.gatewayUrl && state.gatewayToken) {
           if (m.file) {
             showToast("Вложения для личного хранилища Ари пока не подключены. Отправь текст отдельно.");
             return false;
@@ -1780,7 +1780,7 @@
                 time: new Date(m.tsMs).toISOString(),
                 from: "Саша",
                 to: "ari",
-                room: m.room === "ari" ? "ari" : "all",
+                room: m.room || "all",
                 text: m.text || ""
               }),
               cache: "no-store"
