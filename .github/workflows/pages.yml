@@ -6,6 +6,7 @@ on:
     paths:
       - "index.html"
       - "realtime-client.js"
+      - "ui-fix.js"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -36,8 +37,9 @@ jobs:
       - name: Prepare site
         run: |
           mkdir -p _site
-          cp index.html realtime-client.js _site/
+          cp index.html realtime-client.js ui-fix.js _site/
           sed -i "s|realtime-client.js|realtime-client.js?v=${GITHUB_SHA}|g" _site/index.html
+          sed -i "s|</body>|<script src=\"./ui-fix.js?v=${GITHUB_SHA}\"></script></body>|g" _site/index.html
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
