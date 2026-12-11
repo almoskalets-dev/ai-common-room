@@ -1,0 +1,42 @@
+name: Patch target buttons v2
+on:
+  push:
+    paths:
+      - '.github/workflows/patch-target-buttons-v2.yml'
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Update CSS
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('index.html')
+          s = p.read_text()
+          old = '''    .targets { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+    .tbtn {
+      border: 1.5px solid var(--neon-green); border-radius: 12px; padding: 11px 4px; min-height: 46px;
+      font-size: 16px; font-weight: 800; color: #fff; background: var(--panel-2);
+      cursor: pointer; opacity: 0.88; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }'''
+          new = '''    .targets { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+    .tbtn {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+      border: 1.5px solid var(--neon-green); border-radius: 12px; padding: 7px 2px; min-height: 62px;
+      font-size: 14px; line-height: 1.12; font-weight: 800; color: #fff; background: var(--panel-2);
+      cursor: pointer; opacity: 0.88; text-align: center; white-space: normal; overflow-wrap: anywhere;
+    }'''
+          if old not in s:
+              raise SystemExit('old CSS not found')
+          p.write_text(s.replace(old, new, 1))
+          PY
+      - name: Commit
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add index.html
+          git commit -m 'Match target button layout to room tabs'
+          git push
