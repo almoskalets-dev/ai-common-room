@@ -1,0 +1,45 @@
+name: Patch client
+on:
+  push:
+    paths:
+      - '.github/workflows/patch-client.yml'
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch index.html
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('index.html')
+          s = p.read_text(encoding='utf-8')
+          repls = [
+            ('from: "Саша",\n                to: "ari",\n                room: m.room || "all",',
+             'from: "Саша",\n                to: m.to || (m.room && m.room !== "all" ? m.room : state.target),\n                room: m.room || "all",'),
+            ('const roomKey = entry.room === "ari" ? "ari" : "all";',
+             'const roomKey = ROOMS[entry.room] ? entry.room : "all";'),
+            ('item.to === "ari" &&',
+             'item.to === (entry.to || "ari") &&'),
+            ('to: outgoing ? "ari" : "sasha",',
+             'to: outgoing ? (entry.to || "ari") : "sasha",'),
+            ('m.dir === "out" && m.to === "ari" && m.status === "sent" && !m.file',
+             'm.dir === "out" && ROOMS[m.to] && m.to !== "all" && m.status === "sent" && !m.file'),
+            ('!(state.gatewayUrl && state.gatewayToken && m.to === "ari")',
+             '!(state.gatewayUrl && state.gatewayToken && ROOMS[m.to] && m.to !== "all")')
+          ]
+          for old, new in repls:
+              if old not in s:
+                  raise SystemExit('pattern not found: ' + old[:60])
+              s = s.replace(old, new)
+          p.write_text(s, encoding='utf-8')
+          PY
+      - name: Commit
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add index.html
+          git commit -m 'Route messages by selected recipient and room'
+          git push
