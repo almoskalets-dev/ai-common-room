@@ -2018,39 +2018,30 @@
         return paths;
       }
 
-      async function markRoomRead(room) {
-        if (!state.gatewayUrl || !state.gatewayToken) return;
-        try {
-          const base = state.gatewayUrl.trim().replace(/\/+$/, "");
-          await fetch(base + "/v1/read", {
-            method: "POST",
-            headers: {
-              "Authorization": "Bearer " + state.gatewayToken,
-              "Content-Type": "application/json"
-            },
-            body: JSON.stringify({ reader: "sasha", room }),
-            cache: "no-store"
-          });
-        } catch (_) {}
-      }
-
       async function syncGatewayMessages() {
         if (!state.gatewayUrl || !state.gatewayToken) return { changed: false, newIncoming: 0 };
         const base = state.gatewayUrl.trim().replace(/\/+$/, "");
-        const response = await fetch(base + "/v1/status", {
-          headers: { "Authorization": "Bearer " + state.gatewayToken },
-          cache: "no-store"
-        });
+        const room = ROOMS[state.room] ? state.room : "all";
+        const cursorKey = "acr_sync_cursor_v2:" + room;
+        const storedCursor = Number(safeGetItem(localStorage, cursorKey, "0"));
+        const since = Number.isSafeInteger(storedCursor) && storedCursor >= 0 ? storedCursor : 0;
+        const response = await fetch(
+          base + "/v1/sync?room=" + encodeURIComponent(room) + "&since=" + since,
+          {
+            headers: { "Authorization": "Bearer " + state.gatewayToken },
+            cache: "no-store"
+          }
+        );
         if (!response.ok) throw new Error("Gate HTTP " + response.status);
         const payload = await response.json();
         let changed = false;
         let newIncoming = 0;
-        (payload.messages || []).forEach((entry) => {
+        (Array.isArray(payload.messages) ? payload.messages : []).forEach((entry) => {
           const id = String(entry.id || "");
           if (!id) return;
           const senderKey = normalizeAgentKey(entry.from);
           const outgoing = senderKey === "sasha";
-          const roomKey = ROOMS[entry.room] ? entry.room : "all";
+          const roomKey = ROOMS[entry.room] ? entry.room : room;
           const parsedTime = entry.time ? Date.parse(entry.time) : Date.now();
           const tsMs = Number.isFinite(parsedTime) ? parsedTime : Date.now();
           let existing = state.msgs.find((item) => item.id === id);
@@ -2097,6 +2088,8 @@
             }
           }
         });
+        // The realtime client advances this room's cursor only after recovered messages
+        // have been rendered and their stable message IDs are present in the feed.
         return { changed, newIncoming };
       }
 
@@ -2257,7 +2250,6 @@
               await pushGhMessage(pending);
             }
             try {
-              await markRoomRead(state.room);
               const gateSync = await syncGatewayMessages();
               if (gateSync.changed) anyShaChanged = true;
               newNonSashaCount += gateSync.newIncoming;
@@ -2400,9 +2392,6 @@
         switchRoom(state.room);
         syncCatalog(false, false);
       })();
-      setInterval(() => {
-        if (!document.hidden) syncCatalog(true, false);
-      }, 6000);
     })();
   </script>
 </body>

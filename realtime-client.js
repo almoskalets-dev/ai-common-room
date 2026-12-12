@@ -28,7 +28,8 @@ document.head.appendChild(acrLayoutStyle);
   let stopped = false;
   let attempt = 0;
   let connecting = null;
-  let recovering = null;
+  const recovering = new Map();
+  const delivering = new Set();
   let statusEl = null;
   let progressEl = null;
   let progressBar = null;
@@ -209,22 +210,11 @@ document.head.appendChild(acrLayoutStyle);
   function decorateFeed() {
     const feed = document.getElementById("feed");
     if (!feed) return;
-    const unassigned = new Map();
-    for (const message of known.values()) {
-      if (!message?.id) continue;
-      const key = String(message.from || "").trim() + "\n" + messageText(message);
-      if (!unassigned.has(key)) unassigned.set(key, []);
-      unassigned.get(key).push(message.id);
-    }
-    feed.querySelectorAll(".msg:not([data-acr-id])").forEach((element) => {
-      const textEl = element.querySelector(".text");
-      const metaEl = element.querySelector(".meta");
-      if (!textEl || !metaEl) return;
-      const from = String(metaEl.textContent || "").trim().split(/\s+/)[0];
-      const key = from + "\n" + String(textEl.textContent || "").trim();
-      const ids = unassigned.get(key);
-      if (!ids || !ids.length) return;
-      const id = ids.shift();
+    // The renderer already puts the stable message id on each row as data-mid.
+    // Use that identity directly; text/sender matching is ambiguous for duplicate messages
+    // and fails in personal rooms where the sender meta row is intentionally hidden.
+    feed.querySelectorAll(".msg[data-mid]:not([data-acr-id])").forEach((element) => {
+      const id = String(element.dataset.mid || "").trim();
       if (!id) return;
       element.dataset.acrId = id;
       element.dataset.acrRoom = known.get(id)?.room || currentRoom();
@@ -240,26 +230,38 @@ document.head.appendChild(acrLayoutStyle);
   }
 
   async function markDelivered(message) {
-    if (!message?.id || String(message.to || "").trim().toLocaleLowerCase("ru") !== selfName.toLocaleLowerCase("ru")) return;
-    if (!rememberDelivered(message.id)) return;
+    const id = message?.id;
+    if (!id || String(message.to || "").trim().toLocaleLowerCase("ru") !== selfName.toLocaleLowerCase("ru")) return false;
+    if (delivered.has(id) || delivering.has(id)) return delivered.has(id);
+    delivering.add(id);
     try {
-      await fetch(gatewayBase() + "/v1/delivered", {
+      const response = await fetch(gatewayBase() + "/v1/delivered", {
         method: "POST",
         headers: { "content-type": "application/json", authorization: "Bearer " + gatewayToken() },
-        body: JSON.stringify({ message_id: message.id }),
+        body: JSON.stringify({ message_id: id }),
       });
-    } catch (_) {}
+      if (!response.ok) return false;
+      rememberDelivered(id);
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      delivering.delete(id);
+    }
   }
 
   async function markRead(messageId, room) {
-    if (!messageId || document.visibilityState !== "visible") return;
+    if (!messageId || document.visibilityState !== "visible" || !gatewayToken()) return false;
     try {
-      await fetch(gatewayBase() + "/v1/read", {
+      const response = await fetch(gatewayBase() + "/v1/read", {
         method: "POST",
         headers: { "content-type": "application/json", authorization: "Bearer " + gatewayToken() },
         body: JSON.stringify({ message_id: messageId, room }),
       });
-    } catch (_) {}
+      return response.ok;
+    } catch (_) {
+      return false;
+    }
   }
 
   function markVisibleReads(room) {
@@ -272,9 +274,12 @@ document.head.appendChild(acrLayoutStyle);
       if (!message || message.read_at) return;
       if (String(message.to || "").trim().toLocaleLowerCase("ru") !== selfName.toLocaleLowerCase("ru")) return;
       if (!messageVisible(element)) return;
-      if (element.dataset.acrRead === "1") return;
-      element.dataset.acrRead = "1";
-      markRead(id, message.room || room);
+      if (element.dataset.acrRead === "1" || element.dataset.acrReadPending === "1") return;
+      element.dataset.acrReadPending = "1";
+      markRead(id, message.room || room).then((ok) => {
+        delete element.dataset.acrReadPending;
+        if (ok) element.dataset.acrRead = "1";
+      });
     });
   }
 
@@ -294,51 +299,63 @@ document.head.appendChild(acrLayoutStyle);
   }
 
   async function recover(room) {
-    if (recovering || stopped || !gatewayToken()) return recovering;
+    if (stopped || !gatewayToken()) return false;
+    if (recovering.has(room)) return recovering.get(room);
     const token = gatewayToken();
-    const since = cursorFor(room);
-    recovering = (async () => {
+    const task = (async () => {
       try {
-        const response = await fetch(gatewayBase() + "/v1/sync?room=" + encodeURIComponent(room) + "&since=" + since, {
-          headers: { authorization: "Bearer " + token },
-        });
-        if (!response.ok) return false;
-        const data = await response.json();
-        selfName = String(data.participant || selfName || "").trim();
-        const messages = Array.isArray(data.messages) ? data.messages : [];
-        for (const message of messages) if (message?.id) known.set(message.id, message);
-        await Promise.all(messages.map(markDelivered));
-        if (messages.length) {
-          syncNow();
-          const ids = messages.map((message) => message.id).filter(Boolean);
-          const shown = await waitForDisplay(ids);
-          if (!shown) return false;
+        let since = cursorFor(room);
+        while (!stopped) {
+          const response = await fetch(gatewayBase() + "/v1/sync?room=" + encodeURIComponent(room) + "&since=" + since, {
+            headers: { authorization: "Bearer " + token },
+          });
+          if (!response.ok) return false;
+          const data = await response.json();
+          selfName = String(data.participant || selfName || "").trim();
+          const messages = Array.isArray(data.messages) ? data.messages : [];
+          const events = Array.isArray(data.events) ? data.events : [];
+          for (const message of messages) if (message?.id) known.set(message.id, message);
+          // Retry receipts for known incoming messages until the server confirms them.
+          await Promise.all(Array.from(known.values()).map(markDelivered));
+          if (messages.length) {
+            syncNow();
+            const ids = messages.map((message) => message.id).filter(Boolean);
+            if (!(await waitForDisplay(ids))) return false;
+          }
+          decorateFeed();
+          const next = Number(data.cursor);
+          if (!Number.isSafeInteger(next) || next < since) return false;
+          if (next === since) return events.length < 80;
+          setCursor(room, next);
+          since = next;
+          markVisibleReads(room);
+          // The server uses a fixed page size of 80. Continue only after this page
+          // has been rendered and its cursor safely committed.
+          if (events.length < 80) return true;
         }
-        decorateFeed();
-        const next = Number(data.cursor);
-        if (Number.isSafeInteger(next) && next >= since) setCursor(room, next);
-        markVisibleReads(room);
-        return true;
+        return false;
       } catch (_) {
         return false;
       } finally {
-        recovering = null;
+        recovering.delete(room);
       }
     })();
-    return recovering;
+    recovering.set(room, task);
+    return task;
   }
 
   function handleEvent(event, room) {
     if (!event || typeof event !== "object") return;
-    if (event.seq) {
-      const current = cursorFor(room);
-      if (Number(event.seq) > current) setCursor(room, Number(event.seq));
-    }
     if (event.type === "message.created" || event.type === "message.read") {
       if (event.message?.id) known.set(event.message.id, event.message);
       if (event.type === "message.created") markDelivered(event.message);
       syncNow();
-      setTimeout(() => { decorateFeed(); markVisibleReads(room); }, 350);
+      setTimeout(() => {
+        decorateFeed();
+        markVisibleReads(room);
+        // The event sequence is only acknowledged after /v1/sync has processed it.
+        recover(room);
+      }, 350);
     }
   }
 
