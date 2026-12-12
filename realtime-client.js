@@ -210,22 +210,11 @@ document.head.appendChild(acrLayoutStyle);
   function decorateFeed() {
     const feed = document.getElementById("feed");
     if (!feed) return;
-    const unassigned = new Map();
-    for (const message of known.values()) {
-      if (!message?.id) continue;
-      const key = String(message.from || "").trim() + "\n" + messageText(message);
-      if (!unassigned.has(key)) unassigned.set(key, []);
-      unassigned.get(key).push(message.id);
-    }
-    feed.querySelectorAll(".msg:not([data-acr-id])").forEach((element) => {
-      const textEl = element.querySelector(".text");
-      const metaEl = element.querySelector(".meta");
-      if (!textEl || !metaEl) return;
-      const from = String(metaEl.textContent || "").trim().split(/\s+/)[0];
-      const key = from + "\n" + String(textEl.textContent || "").trim();
-      const ids = unassigned.get(key);
-      if (!ids || !ids.length) return;
-      const id = ids.shift();
+    // The renderer already puts the stable message id on each row as data-mid.
+    // Use that identity directly; text/sender matching is ambiguous for duplicate messages
+    // and fails in personal rooms where the sender meta row is intentionally hidden.
+    feed.querySelectorAll(".msg[data-mid]:not([data-acr-id])").forEach((element) => {
+      const id = String(element.dataset.mid || "").trim();
       if (!id) return;
       element.dataset.acrId = id;
       element.dataset.acrRoom = known.get(id)?.room || currentRoom();
