@@ -2392,9 +2392,6 @@
         switchRoom(state.room);
         syncCatalog(false, false);
       })();
-      setInterval(() => {
-        if (!document.hidden) syncCatalog(true, false);
-      }, 6000);
     })();
   </script>
 </body>
