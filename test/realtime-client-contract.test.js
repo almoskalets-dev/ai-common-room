@@ -65,3 +65,8 @@ test("legacy bulk read receipt is removed from the UI sync path", () => {
   assert.doesNotMatch(page, /markRoomRead/);
   assert.doesNotMatch(page, /JSON\.stringify\(\{\s*reader:\s*"sasha",\s*room\s*\}\)/);
 });
+
+ 
+test("background six-second catalog polling is removed", () => {
+  assert.doesNotMatch(page, /setInterval\(\(\) => \{\s*if \(!document\.hidden\) syncCatalog\(true, false\);\s*\},\s*6000\)/);
+});
