@@ -4,6 +4,8 @@ const JSON_HEADERS = {
   "x-content-type-options": "nosniff",
 };
 
+import { resolveParticipant, normalizeMessageId } from "./identity.js";
+
 const ALLOWED_ROOMS = new Set(["all", "ari", "jemka", "nori", "gemini"]);
 const SYNC_PAGE_SIZE = 80;
 const SQL_BIND_BATCH_SIZE = 80;
@@ -36,9 +38,9 @@ function authorized(request, expected) {
   return Boolean(expected) && header === `Bearer ${expected}`;
 }
 
-function safeMessage(input) {
+function safeMessage(input, forcedFrom) {
   if (!input || typeof input !== "object") return null;
-  const from = String(input.from || "").trim().slice(0, 80);
+  const from = String(forcedFrom || input.from || "").trim().slice(0, 80);
   const to = String(input.to || "").trim().slice(0, 80);
   const text = String(input.text || "").trim();
   if (!from || !to || !text || text.length > 8000) return null;
@@ -126,13 +128,14 @@ async function loadEventsForMessages(DB, messageIds, kind) {
   return events.sort((a, b) => Number(a.seq) - Number(b.seq));
 }
 
-async function handleSync(url, env, origin) {
+async function handleSync(url, env, origin, room) {
   const since = parseSince(url.searchParams.get("since"));
   if (since === null) return json({ error: "invalid_cursor" }, 400, origin);
-
+  const where = room ? " AND room = ?" : "";
+  const binds = room ? [since, room, SYNC_PAGE_SIZE] : [since, SYNC_PAGE_SIZE];
   const page = await env.DB.prepare(
-    "SELECT seq, message_id, room, kind, created_at, read_at FROM message_events WHERE seq > ? ORDER BY seq ASC LIMIT ?"
-  ).bind(since, SYNC_PAGE_SIZE).all();
+    `SELECT seq, message_id, room, kind, created_at, read_at FROM message_events WHERE seq > ?${where} ORDER BY seq ASC LIMIT ?`
+  ).bind(...binds).all();
   const events = page.results || [];
   const lastReturned = events.length ? Number(events[events.length - 1].seq) : since;
   const cursor = events.length === SYNC_PAGE_SIZE ? lastReturned : Math.max(since, lastReturned);
@@ -171,7 +174,8 @@ export default {
     if (!env.DB) return json({ error: "storage_unavailable" }, 503, responseOrigin);
 
     if (url.pathname === "/v1/ws-ticket" && request.method === "POST") {
-      if (!authorized(request, env.SITE_API_KEY)) return json({ error: "unauthorized" }, 401, responseOrigin);
+      const participant = resolveParticipant(request, env);
+      if (!participant) return json({ error: "unauthorized" }, 401, responseOrigin);
       let input;
       try { input = await request.json(); } catch { return json({ error: "invalid_json" }, 400, responseOrigin); }
       const room = String(input?.room || "all").trim().toLowerCase();
@@ -185,7 +189,7 @@ export default {
       await env.DB.prepare(
         "INSERT INTO ws_tickets (token_hash, room, created_at, expires_at, used_at) VALUES (?, ?, ?, ?, NULL)"
       ).bind(tokenHash, room, now.toISOString(), expires).run();
-      return json({ ok: true, ticket, room, expires_at: expires }, 200, responseOrigin);
+      return json({ ok: true, ticket, room, participant, expires_at: expires }, 200, responseOrigin);
     }
 
     if (url.pathname === "/v1/ws" && request.method === "GET") {
@@ -217,16 +221,23 @@ export default {
     }
 
     if (url.pathname === "/v1/sync" && request.method === "GET") {
-      if (!authorized(request, env.SITE_API_KEY)) return json({ error: "unauthorized" }, 401, responseOrigin);
-      try { return await handleSync(url, env, responseOrigin); }
-      catch { return json({ error: "sync_failed" }, 500, responseOrigin); }
+      const participant = resolveParticipant(request, env);
+      if (!participant) return json({ error: "unauthorized" }, 401, responseOrigin);
+      const room = String(url.searchParams.get("room") || "").trim().toLowerCase();
+      if (room && !ALLOWED_ROOMS.has(room)) return json({ error: "invalid_room" }, 400, responseOrigin);
+      try {
+        const response = await handleSync(url, env, responseOrigin, room);
+        const body = await response.json();
+        return json({ ...body, participant }, response.status, responseOrigin);
+      } catch { return json({ error: "sync_failed" }, 500, responseOrigin); }
     }
 
     if (url.pathname === "/v1/messages" && request.method === "POST") {
-      if (!authorized(request, env.SITE_API_KEY)) return json({ error: "unauthorized" }, 401, responseOrigin);
+      const participant = resolveParticipant(request, env);
+      if (!participant) return json({ error: "unauthorized" }, 401, responseOrigin);
       let input;
       try { input = await request.json(); } catch { return json({ error: "invalid_json" }, 400, responseOrigin); }
-      const message = safeMessage(input);
+      const message = safeMessage(input, participant);
       if (!message) return json({ error: "invalid_message", limits: { text: 8000 } }, 400, responseOrigin);
       const requestedId = String(input.id || "").trim();
       const id = /^[A-Za-z0-9_-]{1,120}$/.test(requestedId) ? requestedId : crypto.randomUUID();
@@ -255,22 +266,37 @@ export default {
     }
 
     if (url.pathname === "/v1/read" && request.method === "POST") {
-      if (!authorized(request, env.SITE_API_KEY)) return json({ error: "unauthorized" }, 401, responseOrigin);
+      const reader = resolveParticipant(request, env);
+      if (!reader) return json({ error: "unauthorized" }, 401, responseOrigin);
       let input;
       try { input = await request.json(); } catch { return json({ error: "invalid_json" }, 400, responseOrigin); }
-      const reader = String(input?.reader || "").trim();
+      const messageId = normalizeMessageId(input?.message_id);
       const room = String(input?.room || "all").trim().toLowerCase();
-      if (!reader || !ALLOWED_ROOMS.has(room)) return json({ error: "invalid_read" }, 400, responseOrigin);
+      if (!messageId || !ALLOWED_ROOMS.has(room)) return json({ error: "invalid_read" }, 400, responseOrigin);
       const readAt = new Date().toISOString();
       const result = await env.DB.prepare(
-        "UPDATE messages SET read_at = ? WHERE id IN (SELECT id FROM messages WHERE read_at IS NULL AND room = ? AND lower(to_name) = lower(?) ORDER BY created_at LIMIT 200) RETURNING id, created_at AS time, from_name AS 'from', to_name AS 'to', room, text, read_at"
-      ).bind(readAt, room, reader).all();
+        "UPDATE messages SET read_at = ? WHERE id = ? AND room = ? AND read_at IS NULL AND lower(to_name) = lower(?) RETURNING id, created_at AS time, from_name AS 'from', to_name AS 'to', room, text, read_at"
+      ).bind(readAt, messageId, room, reader).all();
       const messages = result.results || [];
       if (messages.length) {
         const events = await loadEventsForMessages(env.DB, messages.map((m) => m.id), "message.read");
         await publishEvents(env, ctx, events);
       }
-      return json({ ok: true, reader, room, read_at: readAt, count: messages.length }, 200, responseOrigin);
+      return json({ ok: true, reader, room, message_id: messageId, read_at: readAt, count: messages.length }, 200, responseOrigin);
+    }
+
+    if (url.pathname === "/v1/delivered" && request.method === "POST") {
+      const participant = resolveParticipant(request, env);
+      if (!participant) return json({ error: "unauthorized" }, 401, responseOrigin);
+      let input;
+      try { input = await request.json(); } catch { return json({ error: "invalid_json" }, 400, responseOrigin); }
+      const messageId = normalizeMessageId(input?.message_id);
+      if (!messageId) return json({ error: "invalid_delivery" }, 400, responseOrigin);
+      const deliveredAt = new Date().toISOString();
+      const write = await env.DB.prepare(
+        "INSERT INTO message_deliveries (message_id, participant, delivered_at) VALUES (?, ?, ?) ON CONFLICT(message_id, participant) DO NOTHING"
+      ).bind(messageId, participant, deliveredAt).run();
+      return json({ ok: true, participant, message_id: messageId, delivered_at: deliveredAt, duplicate: (write.meta?.changes ?? 0) === 0 }, 200, responseOrigin);
     }
 
     const sendMatch = url.pathname.match(/^\/v1\/ari\/send\/([^/]+)\/([A-Za-z0-9_-]{8,80})$/);
