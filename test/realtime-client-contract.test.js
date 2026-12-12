@@ -70,3 +70,14 @@ test("legacy bulk read receipt is removed from the UI sync path", () => {
 test("background six-second catalog polling is removed", () => {
   assert.doesNotMatch(page, /setInterval\(\(\) => \{\s*if \(!document\.hidden\) syncCatalog\(true, false\);\s*\},\s*6000\)/);
 });
+
+test("recovery drains full sync pages before finishing", () => {
+  const start = source.indexOf("  async function recover(room)");
+  const end = source.indexOf("  function handleEvent", start);
+  const method = source.slice(start, end);
+  assert.match(method, /while \(!stopped\)/);
+  assert.match(method, /events\.length < 80/);
+  assert.match(method, /setCursor\(room, next\)/);
+  assert.ok(method.indexOf("waitForDisplay(ids)") < method.indexOf("setCursor(room, next)"));
+  assert.match(method, /if \(next === since\) return events\.length < 80/);
+});
