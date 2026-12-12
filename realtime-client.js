@@ -34,15 +34,6 @@ document.head.appendChild(acrLayoutStyle);
 (function () {
   "use strict";
 
-  const nativeSetInterval = window.setInterval.bind(window);
-  window.setInterval = function (fn, delay, ...args) {
-    if (Number(delay) >= 4000 && Number(delay) <= 8000) {
-      console.info("[realtime] periodic polling disabled");
-      return 0;
-    }
-    return nativeSetInterval(fn, delay, ...args);
-  };
-
   const ROOMS = new Set(["all", "ari", "jemka", "nori", "gemini"]);
   const TARGET_ICONS = ["🧝‍♀️", "👾", "🦋", "🔮", "📢"];
   const TARGET_LABELS = ["Ари", "Джемка", "Нори", "Gemini", "Всем"];
@@ -57,6 +48,7 @@ document.head.appendChild(acrLayoutStyle);
   let progressBar = null;
   let progressHideTimer = null;
   let targetObserver = null;
+  let syncCursor = Number(storage("acr_sync_cursor", "0"));
 
   const GREEN = "#34d399";
   const YELLOW = "#eab308";
@@ -195,24 +187,82 @@ document.head.appendChild(acrLayoutStyle);
     if (button) button.click();
   }
 
-  async function markRead(room) {
+  function setSyncCursor(value) {
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed) || parsed < 0) return;
+    syncCursor = parsed;
+    try { localStorage.setItem("acr_sync_cursor", String(parsed)); } catch (_) {}
+  }
+
+  function rememberEventCursor(event) {
+    if (!event || !Number.isFinite(Number(event.seq))) return;
+    setSyncCursor(Number(event.seq));
+  }
+
+  async function recoverFromSync() {
     const token = gatewayToken();
-    if (!token || document.visibilityState !== "visible") return;
+    if (!token) return;
+    try {
+      const response = await fetch(gatewayBase() + "/v1/sync?since=" + encodeURIComponent(String(syncCursor)), {
+        headers: { authorization: "Bearer " + token },
+      });
+      if (!response.ok) return;
+      const data = await response.json();
+      setSyncCursor(data.cursor);
+      if (Array.isArray(data.messages) && data.messages.length) syncNow();
+    } catch (_) {}
+  }
+
+  function messageIsVisible(message) {
+    const text = String(message?.text || "").trim();
+    const from = String(message?.from || "").trim();
+    if (!text) return false;
+    const probe = text.slice(0, Math.min(80, text.length));
+    return Array.from(document.querySelectorAll("#feed .msg")).some((node) => {
+      const content = String(node.textContent || "");
+      return content.includes(probe) && (!from || content.includes(from));
+    });
+  }
+
+  function waitForDisplayedMessage(message, timeout = 4000) {
+    return new Promise((resolve) => {
+      const startedAt = Date.now();
+      const check = () => {
+        if (messageIsVisible(message)) return resolve(true);
+        if (Date.now() - startedAt >= timeout) return resolve(false);
+        setTimeout(check, 120);
+      };
+      requestAnimationFrame(check);
+    });
+  }
+
+  async function markRead(room, participant) {
+    const token = gatewayToken();
+    const reader = String(participant || "").trim();
+    if (!token || !reader || document.visibilityState !== "visible") return;
     try {
       await fetch(gatewayBase() + "/v1/read", {
         method: "POST",
         headers: { "content-type": "application/json", authorization: "Bearer " + token },
-        body: JSON.stringify({ reader: "Саша", room }),
+        body: JSON.stringify({ reader, room }),
       });
     } catch (_) {}
   }
 
+  async function markReadAfterDisplay(room, message) {
+    const participant = String(message?.to || "").trim();
+    if (!participant) return;
+    const displayed = await waitForDisplayedMessage(message);
+    if (displayed) await markRead(room, participant);
+  }
+
   function handleEvent(event, room) {
     if (!event || typeof event !== "object") return;
+    rememberEventCursor(event);
     if (event.type === "message.created" || event.type === "message.read") {
       syncNow();
-      if (event.type === "message.created" && event.message && String(event.message.to || "").toLowerCase() === "саша") {
-        setTimeout(() => markRead(room), 250);
+      if (event.type === "message.created" && event.message) {
+        markReadAfterDisplay(room, event.message);
       }
     }
   }
@@ -273,7 +323,7 @@ document.head.appendChild(acrLayoutStyle);
         ws.onopen = () => {
           attempt = 0;
           setStatus("online", "Онлайн", "WebSocket подключён к комнате " + room);
-          markRead(room);
+          recoverFromSync();
         };
         ws.onmessage = (message) => {
           try { handleEvent(JSON.parse(message.data), room); } catch (_) {}
@@ -306,7 +356,7 @@ document.head.appendChild(acrLayoutStyle);
     window.addEventListener("offline", () => setStatus("offline", "Офлайн", "Нет сети"));
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") {
-        markRead(currentRoom());
+        recoverFromSync();
         attempt = 0;
         connect();
       } else {
