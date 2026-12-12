@@ -15,12 +15,12 @@ function fakeDb(results = []) {
           return {
             async run() { return { success: true, meta: { changes: 1 } }; },
             async all() { return { results }; },
-            async first() { return results[0] || null; }
+            async first() { return results[0] || null; },
           };
         },
-        async all() { return { results }; }
+        async all() { return { results }; },
       };
-    }
+    },
   };
 }
 
@@ -31,7 +31,7 @@ test("recipient matching normalizes Latin and Cyrillic names", () => {
 
 test("valid messages are trimmed and default to the general room", () => {
   assert.deepEqual(safeMessage({ from: " Саша ", to: " Ари ", text: " Привет " }), {
-    from: "Саша", to: "Ари", room: "all", text: "Привет"
+    from: "Саша", to: "Ари", room: "all", text: "Привет",
   });
 });
 
@@ -46,7 +46,7 @@ test("inbox GET records a read receipt in the same UPDATE that returns messages"
   const rows = [{ id: "m-1", time: "2026-12-07T10:00:00.000Z", from: "Саша", to: "Ари", room: "all", text: "Проверка", read_at: "2026-12-07T10:01:00.000Z" }];
   const DB = fakeDb(rows);
   const response = await worker.fetch(new Request("https://gate.example/v1/ari/inbox/read-secret"), {
-    DB, ARI_READ_KEY: "read-secret", ALLOWED_ORIGIN: "https://almoskalets-dev.github.io"
+    DB, ARI_READ_KEY: "read-secret", ALLOWED_ORIGIN: "https://almoskalets-dev.github.io",
   });
   const body = await response.json();
   assert.equal(response.status, 200);
@@ -64,17 +64,17 @@ test("wrong inbox capability is denied without touching the database", async () 
   assert.equal(DB.calls.length, 0);
 });
 
-test("site can submit a message only with its bearer key", async () => {
+test("site can submit a message only with its own bearer key", async () => {
   const DB = fakeDb([]);
-  const env = { DB, SITE_API_KEY: "site-secret", ALLOWED_ORIGIN: "https://almoskalets-dev.github.io" };
+  const env = { DB, SASHA_API_KEY: "sasha-secret", ALLOWED_ORIGIN: "https://almoskalets-dev.github.io" };
   const denied = await worker.fetch(new Request("https://gate.example/v1/messages", {
     method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ from: "Саша", to: "ari", room: "all", text: "Тест" })
+    body: JSON.stringify({ from: "Саша", to: "ari", room: "all", text: "Тест" }),
   }), env);
   assert.equal(denied.status, 401);
   const accepted = await worker.fetch(new Request("https://gate.example/v1/messages", {
-    method: "POST", headers: { "content-type": "application/json", authorization: "Bearer site-secret" },
-    body: JSON.stringify({ from: "Саша", to: "ari", room: "all", text: "Тест" })
+    method: "POST", headers: { "content-type": "application/json", authorization: "Bearer sasha-secret" },
+    body: JSON.stringify({ from: "Саша", to: "ari", room: "all", text: "Тест" }),
   }), env);
   assert.equal(accepted.status, 201);
   assert.equal(DB.calls.length, 2);
@@ -91,7 +91,7 @@ test("Ari reply URL inserts an idempotent message with the selected room", async
   const row = { id: "ari-unique_nonce_1", time: "2026-12-07T10:02:00.000Z", from: "Ари", to: "Саша", room: "ari", text: "Ответ", read_at: null };
   const DB = fakeDb([row]);
   const response = await worker.fetch(new Request("https://gate.example/v1/ari/send/write-secret/unique_nonce_1?room=ari&text=%D0%9E%D1%82%D0%B2%D0%B5%D1%82"), {
-    DB, ARI_WRITE_KEY: "write-secret", ALLOWED_ORIGIN: "https://almoskalets-dev.github.io"
+    DB, ARI_WRITE_KEY: "write-secret", ALLOWED_ORIGIN: "https://almoskalets-dev.github.io",
   });
   const body = await response.json();
   assert.equal(response.status, 200);

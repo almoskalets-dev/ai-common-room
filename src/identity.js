@@ -1,4 +1,5 @@
 const BEARER = /^Bearer\s+(.+)$/i;
+const ROOM_OWNERS = Object.freeze({ ari: "Ари", jemka: "Джемка", nori: "Нори", gemini: "Gemini" });
 
 export function parseParticipantTokens(raw) {
   let parsed;
@@ -26,8 +27,18 @@ export function resolveParticipant(request, env) {
   if (mapped) return mapped;
   if (env.ARI_API_KEY && token === env.ARI_API_KEY) return "Ари";
   if (env.SASHA_API_KEY && token === env.SASHA_API_KEY) return "Саша";
-  if (env.SITE_API_KEY && token === env.SITE_API_KEY) return "Саша";
+  const legacyEnabled = String(env.ALLOW_LEGACY_SITE_KEY || "").toLowerCase() === "true";
+  if (legacyEnabled && env.SITE_API_KEY && token === env.SITE_API_KEY) return "Саша";
   return null;
+}
+
+export function canAccessRoom(participant, room) {
+  const who = String(participant || "").trim();
+  const target = String(room || "").trim().toLowerCase();
+  if (!who) return false;
+  if (target === "all") return true;
+  if (who === "Саша") return true;
+  return ROOM_OWNERS[target] === who;
 }
 
 export function normalizeMessageId(value) {
