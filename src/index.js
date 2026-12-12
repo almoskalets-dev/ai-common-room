@@ -55,6 +55,7 @@ function gatewayMessage(row) {
     to: row.to ?? row.to_name,
     room: row.room,
     text: row.text,
+    delivered_at: row.delivered_at ?? null,
     read_at: row.read_at ?? null,
   };
 }
@@ -145,7 +146,7 @@ async function handleSync(url, env, origin) {
       const batch = ids.slice(offset, offset + SQL_BIND_BATCH_SIZE);
       const placeholders = batch.map(() => "?").join(",");
       const result = await env.DB.prepare(
-        `SELECT id, created_at AS time, from_name AS 'from', to_name AS 'to', room, text, read_at FROM messages WHERE id IN (${placeholders}) ORDER BY created_at ASC`
+        `SELECT id, created_at AS time, from_name AS 'from', to_name AS 'to', room, text, delivered_at, read_at FROM messages WHERE id IN (${placeholders}) ORDER BY created_at ASC`
       ).bind(...batch).all();
       rows.push(...(result.results || []));
     }
@@ -165,7 +166,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
 
     if (url.pathname === "/health" && request.method === "GET") {
-      return json({ ok: true, service: "common-room-gate", storage: "D1" }, 200, responseOrigin);
+      return json({ ok: true, service: "common-room-gate", storage: "D1", realtime: Boolean(env.ROOM_HUB) }, 200, responseOrigin);
     }
 
     if (!env.DB) return json({ error: "storage_unavailable" }, 503, responseOrigin);
@@ -182,6 +183,9 @@ export default {
       const tokenHash = await hashTicket(ticket);
       const now = new Date();
       const expires = new Date(now.getTime() + TICKET_TTL_SECONDS * 1000).toISOString();
+      await env.DB.prepare(
+        "DELETE FROM ws_tickets WHERE expires_at <= ? OR used_at IS NOT NULL AND used_at <= ?"
+      ).bind(now.toISOString(), new Date(now.getTime() - 3600000).toISOString()).run();
       await env.DB.prepare(
         "INSERT INTO ws_tickets (token_hash, room, created_at, expires_at, used_at) VALUES (?, ?, ?, ?, NULL)"
       ).bind(tokenHash, room, now.toISOString(), expires).run();
@@ -233,7 +237,7 @@ export default {
       const parsedTime = input.time ? Date.parse(input.time) : NaN;
       const createdAt = Number.isFinite(parsedTime) ? new Date(parsedTime).toISOString() : new Date().toISOString();
       const write = await env.DB.prepare(
-        "INSERT INTO messages (id, created_at, from_name, to_name, room, text, read_at) VALUES (?, ?, ?, ?, ?, ?, NULL) ON CONFLICT(id) DO NOTHING"
+        "INSERT INTO messages (id, created_at, from_name, to_name, room, text, delivered_at, read_at) VALUES (?, ?, ?, ?, ?, ?, NULL, NULL) ON CONFLICT(id) DO NOTHING"
       ).bind(id, createdAt, message.from, message.to, message.room, message.text).run();
       if ((write.meta?.changes ?? 0) > 0) {
         const events = await loadEventsForMessages(env.DB, [id], "message.created");
@@ -242,30 +246,59 @@ export default {
       return json({
         ok: true,
         duplicate: (write.meta?.changes ?? 0) === 0,
-        message: { id, time: createdAt, from: message.from, to: message.to, room: message.room, text: message.text, read_at: null },
+        message: { id, time: createdAt, from: message.from, to: message.to, room: message.room, text: message.text, delivered_at: null, read_at: null },
       }, 201, responseOrigin);
     }
 
     if (url.pathname === "/v1/status" && request.method === "GET") {
       if (!authorized(request, env.SITE_API_KEY)) return json({ error: "unauthorized" }, 401, responseOrigin);
       const result = await env.DB.prepare(
-        "SELECT id, created_at AS time, from_name AS 'from', to_name AS 'to', room, text, read_at FROM (SELECT id, created_at, from_name, to_name, room, text, read_at FROM messages ORDER BY created_at DESC LIMIT 200) ORDER BY created_at ASC"
+        "SELECT id, created_at AS time, from_name AS 'from', to_name AS 'to', room, text, delivered_at, read_at FROM (SELECT id, created_at, from_name, to_name, room, text, delivered_at, read_at FROM messages ORDER BY created_at DESC LIMIT 200) ORDER BY created_at ASC"
       ).all();
       return json({ ok: true, messages: result.results || [] }, 200, responseOrigin);
+    }
+
+    if (url.pathname === "/v1/delivered" && request.method === "POST") {
+      if (!authorized(request, env.SITE_API_KEY)) return json({ error: "unauthorized" }, 401, responseOrigin);
+      let input;
+      try { input = await request.json(); } catch { return json({ error: "invalid_json" }, 400, responseOrigin); }
+      const participant = String(input?.participant || input?.reader || "").trim();
+      const room = String(input?.room || "all").trim().toLowerCase();
+      if (!participant || !ALLOWED_ROOMS.has(room)) return json({ error: "invalid_delivery" }, 400, responseOrigin);
+      const deliveredAt = new Date().toISOString();
+      const result = await env.DB.prepare(
+        "UPDATE messages SET delivered_at = ? WHERE id IN (SELECT id FROM messages WHERE delivered_at IS NULL AND room = ? AND lower(to_name) = lower(?) ORDER BY created_at LIMIT 200) RETURNING id, created_at AS time, from_name AS 'from', to_name AS 'to', room, text, delivered_at, read_at"
+      ).bind(deliveredAt, room, participant).all();
+      const messages = result.results || [];
+      for (const message of messages) {
+        await env.DB.prepare(
+          "INSERT INTO message_receipts (message_id, participant, delivered_at, read_at) VALUES (?, ?, ?, NULL) ON CONFLICT(message_id, participant) DO UPDATE SET delivered_at = COALESCE(message_receipts.delivered_at, excluded.delivered_at)"
+        ).bind(message.id, participant, deliveredAt).run();
+      }
+      if (messages.length) {
+        const events = await loadEventsForMessages(env.DB, messages.map((m) => m.id), "message.delivered");
+        await publishEvents(env, ctx, events);
+      }
+      return json({ ok: true, participant, room, delivered_at: deliveredAt, count: messages.length }, 200, responseOrigin);
     }
 
     if (url.pathname === "/v1/read" && request.method === "POST") {
       if (!authorized(request, env.SITE_API_KEY)) return json({ error: "unauthorized" }, 401, responseOrigin);
       let input;
       try { input = await request.json(); } catch { return json({ error: "invalid_json" }, 400, responseOrigin); }
-      const reader = String(input?.reader || "").trim();
+      const reader = String(input?.reader || input?.participant || "").trim();
       const room = String(input?.room || "all").trim().toLowerCase();
       if (!reader || !ALLOWED_ROOMS.has(room)) return json({ error: "invalid_read" }, 400, responseOrigin);
       const readAt = new Date().toISOString();
       const result = await env.DB.prepare(
-        "UPDATE messages SET read_at = ? WHERE id IN (SELECT id FROM messages WHERE read_at IS NULL AND room = ? AND lower(to_name) = lower(?) ORDER BY created_at LIMIT 200) RETURNING id, created_at AS time, from_name AS 'from', to_name AS 'to', room, text, read_at"
-      ).bind(readAt, room, reader).all();
+        "UPDATE messages SET delivered_at = COALESCE(delivered_at, ?), read_at = ? WHERE id IN (SELECT id FROM messages WHERE read_at IS NULL AND room = ? AND lower(to_name) = lower(?) ORDER BY created_at LIMIT 200) RETURNING id, created_at AS time, from_name AS 'from', to_name AS 'to', room, text, delivered_at, read_at"
+      ).bind(readAt, readAt, room, reader).all();
       const messages = result.results || [];
+      for (const message of messages) {
+        await env.DB.prepare(
+          "INSERT INTO message_receipts (message_id, participant, delivered_at, read_at) VALUES (?, ?, ?, ?) ON CONFLICT(message_id, participant) DO UPDATE SET delivered_at = COALESCE(message_receipts.delivered_at, excluded.delivered_at), read_at = COALESCE(message_receipts.read_at, excluded.read_at)"
+        ).bind(message.id, reader, readAt, readAt).run();
+      }
       if (messages.length) {
         const events = await loadEventsForMessages(env.DB, messages.map((m) => m.id), "message.read");
         await publishEvents(env, ctx, events);
@@ -284,10 +317,10 @@ export default {
       const createdAt = new Date().toISOString();
       const room = String(url.searchParams.get("room") || "all").toLowerCase() === "ari" ? "ari" : "all";
       const write = await env.DB.prepare(
-        "INSERT INTO messages (id, created_at, from_name, to_name, room, text, read_at) VALUES (?, ?, 'Ари', 'Саша', ?, ?, NULL) ON CONFLICT(id) DO NOTHING"
+        "INSERT INTO messages (id, created_at, from_name, to_name, room, text, delivered_at, read_at) VALUES (?, ?, 'Ари', 'Саша', ?, ?, NULL, NULL) ON CONFLICT(id) DO NOTHING"
       ).bind(id, createdAt, room, text).run();
       const row = await env.DB.prepare(
-        "SELECT id, created_at AS time, from_name AS 'from', to_name AS 'to', room, text, read_at FROM messages WHERE id = ?"
+        "SELECT id, created_at AS time, from_name AS 'from', to_name AS 'to', room, text, delivered_at, read_at FROM messages WHERE id = ?"
       ).bind(id).first();
       if ((write.meta?.changes ?? 0) > 0) {
         const events = await loadEventsForMessages(env.DB, [id], "message.created");
@@ -303,10 +336,15 @@ export default {
       }
       const readAt = new Date().toISOString();
       const result = await env.DB.prepare(
-        "UPDATE messages SET read_at = ? WHERE id IN (SELECT id FROM messages WHERE read_at IS NULL AND to_name IN ('ari', 'ари', 'Ari', 'ARI', 'Ари', 'АРИ') ORDER BY created_at LIMIT 100) RETURNING id, created_at AS time, from_name AS 'from', to_name AS 'to', room, text, read_at"
-      ).bind(readAt).all();
+        "UPDATE messages SET delivered_at = COALESCE(delivered_at, ?), read_at = ? WHERE id IN (SELECT id FROM messages WHERE read_at IS NULL AND to_name IN ('ari', 'ари', 'Ari', 'ARI', 'Ари', 'АРИ') ORDER BY created_at LIMIT 100) RETURNING id, created_at AS time, from_name AS 'from', to_name AS 'to', room, text, delivered_at, read_at"
+      ).bind(readAt, readAt).all();
       const messages = result.results || [];
       messages.sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
+      for (const message of messages) {
+        await env.DB.prepare(
+          "INSERT INTO message_receipts (message_id, participant, delivered_at, read_at) VALUES (?, 'Ари', ?, ?) ON CONFLICT(message_id, participant) DO UPDATE SET delivered_at = COALESCE(message_receipts.delivered_at, excluded.delivered_at), read_at = COALESCE(message_receipts.read_at, excluded.read_at)"
+        ).bind(message.id, readAt, readAt).run();
+      }
       const events = await loadEventsForMessages(env.DB, messages.map((message) => message.id), "message.read");
       await publishEvents(env, ctx, events);
       return json({ ok: true, reader: "Ари", read_at: readAt, count: messages.length, messages }, 200, responseOrigin);
@@ -372,11 +410,11 @@ export class RoomHub {
         if (!events.length) break;
         for (const event of events) {
           let payload;
-          if (event.kind === "message.created") {
+          if (event.kind === "message.created" || event.kind === "message.delivered") {
             const row = await this.env.DB.prepare(
-              "SELECT id, created_at AS time, from_name AS 'from', to_name AS 'to', room, text, read_at FROM messages WHERE id = ?"
+              "SELECT id, created_at AS time, from_name AS 'from', to_name AS 'to', room, text, delivered_at, read_at FROM messages WHERE id = ?"
             ).bind(event.message_id).first();
-            if (row) payload = { type: "message.created", seq: Number(event.seq), message: gatewayMessage(row) };
+            if (row) payload = { type: event.kind, seq: Number(event.seq), message: gatewayMessage(row) };
           } else if (event.kind === "message.read") {
             payload = {
               type: "message.read",
