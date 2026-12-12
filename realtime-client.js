@@ -325,18 +325,13 @@ document.head.appendChild(acrLayoutStyle);
           decorateFeed();
           const next = Number(data.cursor);
           if (!Number.isSafeInteger(next) || next < since) return false;
-          if (next > since) {
-            setCursor(room, next);
-            since = next;
-          }
+          if (next === since) return events.length < 80;
+          setCursor(room, next);
+          since = next;
           markVisibleReads(room);
           // The server uses a fixed page size of 80. Continue only after this page
           // has been rendered and its cursor safely committed.
-          if (events.length < 80 || next === Number(cursorFor(room)) && events.length === 0) return true;
-          if (next === since && events.length === 80) {
-            // since was advanced above; the next request starts after this page.
-            continue;
-          }
+          if (events.length < 80) return true;
         }
         return false;
       } catch (_) {
