@@ -195,6 +195,18 @@ document.head.appendChild(acrLayoutStyle);
     if (button) button.click();
   }
 
+  async function markDelivered(room) {
+    const token = gatewayToken();
+    if (!token) return;
+    try {
+      await fetch(gatewayBase() + "/v1/delivered", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: "Bearer " + token },
+        body: JSON.stringify({ participant: "Саша", room }),
+      });
+    } catch (_) {}
+  }
+
   async function markRead(room) {
     const token = gatewayToken();
     if (!token || document.visibilityState !== "visible") return;
@@ -209,9 +221,11 @@ document.head.appendChild(acrLayoutStyle);
 
   function handleEvent(event, room) {
     if (!event || typeof event !== "object") return;
-    if (event.type === "message.created" || event.type === "message.read") {
+    if (event.type === "message.created" || event.type === "message.delivered" || event.type === "message.read") {
       syncNow();
       if (event.type === "message.created" && event.message && String(event.message.to || "").toLowerCase() === "саша") {
+        const incomingRoom = String(event.message.room || room).toLowerCase();
+        markDelivered(ROOMS.has(incomingRoom) ? incomingRoom : room);
         setTimeout(() => markRead(room), 250);
       }
     }
@@ -273,6 +287,7 @@ document.head.appendChild(acrLayoutStyle);
         ws.onopen = () => {
           attempt = 0;
           setStatus("online", "Онлайн", "WebSocket подключён к комнате " + room);
+          markDelivered(room);
           markRead(room);
         };
         ws.onmessage = (message) => {
@@ -306,6 +321,7 @@ document.head.appendChild(acrLayoutStyle);
     window.addEventListener("offline", () => setStatus("offline", "Офлайн", "Нет сети"));
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") {
+        markDelivered(currentRoom());
         markRead(currentRoom());
         attempt = 0;
         connect();
