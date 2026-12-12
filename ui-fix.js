@@ -88,29 +88,12 @@
     } catch (_) {}
   }
 
-  function messageKey(msg) {
-    const meta = msg.querySelector(".meta");
-    const text = msg.querySelector(".text");
-    return (meta ? meta.textContent : "") + "|" + (text ? text.textContent : "") + "|" + (msg.dataset.id || "");
-  }
-
-  function watchSentMessages() {
-    const feed = document.getElementById("feed");
-    if (!feed || feed.dataset.acrSentWatch) return;
-    feed.dataset.acrSentWatch = "1";
-    const seen = new Set();
-    feed.querySelectorAll(".msg.out").forEach((msg) => seen.add(messageKey(msg)));
-    new MutationObserver(() => {
-      feed.querySelectorAll(".msg.out").forEach((msg) => {
-        const key = messageKey(msg);
-        if (seen.has(key)) return;
-        seen.add(key);
-        playBloop(false);
-      });
-    }).observe(feed, { childList: true, subtree: true });
-  }
-
   function wireSound() {
+    const send = document.getElementById("sendBtn");
+    if (send && !send.dataset.acrSendSound) {
+      send.dataset.acrSendSound = "1";
+      send.addEventListener("click", () => playBloop(false), true);
+    }
     const bloop = document.getElementById("bloopVolRange");
     if (bloop && !bloop.dataset.acrPreview) {
       bloop.dataset.acrPreview = "1";
@@ -138,6 +121,5 @@
 
   fixHint();
   wireSound();
-  watchSentMessages();
-  setInterval(() => { fixHint(); wireSound(); watchSentMessages(); }, 500);
+  setInterval(() => { fixHint(); wireSound(); }, 500);
 })();
