@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 
 const source = fs.readFileSync(new URL("../realtime-client.js", import.meta.url), "utf8");
+const page = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
 
 test("recovery is tracked independently per room", () => {
   assert.match(source, /const recovering = new Map\(\)/);
@@ -51,4 +52,16 @@ test("feed rows use the renderer's stable message id instead of sender/text matc
   assert.match(method, /\.msg\[data-mid\]:not\(\[data-acr-id\]\)/);
   assert.match(method, /element\.dataset\.acrId = id/);
   assert.doesNotMatch(method, /querySelector\("\.meta"\)/);
+});
+
+
+test("gateway UI sync uses the participant-scoped sync endpoint and room cursor", () => {
+  assert.match(page, /\/v1\/sync\?room=/);
+  assert.match(page, /acr_sync_cursor_v2:/);
+  assert.doesNotMatch(page, /\/v1\/status/);
+});
+
+test("legacy bulk read receipt is removed from the UI sync path", () => {
+  assert.doesNotMatch(page, /markRoomRead/);
+  assert.doesNotMatch(page, /JSON\.stringify\(\{\s*reader:\s*"sasha",\s*room\s*\}\)/);
 });
