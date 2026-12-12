@@ -30,13 +30,13 @@ function fakeDb({ first = null, all = [], run = { success: true, meta: { changes
 
 const baseEnv = (DB, extra = {}) => ({
   DB,
-  SITE_API_KEY: "site-secret",
+  SASHA_API_KEY: "sasha-secret",
   ALLOWED_ORIGIN: "https://almoskalets-dev.github.io",
   ...extra,
 });
 
 function authorizedHeaders(extra = {}) {
-  return { authorization: "Bearer site-secret", "content-type": "application/json", ...extra };
+  return { authorization: "Bearer sasha-secret", "content-type": "application/json", ...extra };
 }
 
 test("parseSince accepts only non-negative safe integer cursors", () => {
@@ -71,9 +71,11 @@ test("ticket endpoint requires bearer authorization and stores only a hash", asy
   assert.equal(accepted.status, 200);
   assert.equal(body.ok, true);
   assert.equal(body.room, "ari");
+  assert.equal(body.participant, "Саша");
   assert.equal(body.ticket.length, 64);
   assert.match(DB.calls[0].sql, /INSERT INTO ws_tickets/);
   assert.equal(DB.calls[0].params[1], "ari");
+  assert.equal(DB.calls[0].params[2], "Саша");
   assert.notEqual(DB.calls[0].params[0], body.ticket);
 });
 
@@ -91,6 +93,8 @@ test("sync validates auth and cursor, then returns event page and matching gatew
   const body = await responseJson(response);
   assert.equal(response.status, 200);
   assert.equal(body.cursor, 9);
+  assert.equal(body.participant, "Саша");
+  assert.equal(body.room, "all");
   assert.equal(body.events[0].kind, "message.created");
   assert.equal(body.messages[0].from, "Саша");
   assert.equal(body.messages[0].id, "m9");
@@ -102,7 +106,7 @@ test("websocket ticket is consumed atomically before forwarding to the room hub"
   const DB = fakeDb({ first: () => {
     if (consumed) return null;
     consumed = true;
-    return { room: "ari", expires_at: "2026-12-10T10:01:00.000Z" };
+    return { room: "ari", participant: "Ари", expires_at: "2026-12-10T10:01:00.000Z" };
   } });
   const ROOM_HUB = { getByName(room) { assert.equal(room, "ari"); return { async fetch(request) { forwarded = request; return new Response("upgraded", { status: 200 }); } }; } };
   const env = baseEnv(DB, { ROOM_HUB });
