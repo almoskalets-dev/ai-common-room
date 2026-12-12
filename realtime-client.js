@@ -302,29 +302,43 @@ document.head.appendChild(acrLayoutStyle);
     if (stopped || !gatewayToken()) return false;
     if (recovering.has(room)) return recovering.get(room);
     const token = gatewayToken();
-    const since = cursorFor(room);
     const task = (async () => {
       try {
-        const response = await fetch(gatewayBase() + "/v1/sync?room=" + encodeURIComponent(room) + "&since=" + since, {
-          headers: { authorization: "Bearer " + token },
-        });
-        if (!response.ok) return false;
-        const data = await response.json();
-        selfName = String(data.participant || selfName || "").trim();
-        const messages = Array.isArray(data.messages) ? data.messages : [];
-        for (const message of messages) if (message?.id) known.set(message.id, message);
-        // Retry receipts for known incoming messages until the server confirms them.
-        await Promise.all(Array.from(known.values()).map(markDelivered));
-        if (messages.length) {
-          syncNow();
-          const ids = messages.map((message) => message.id).filter(Boolean);
-          if (!(await waitForDisplay(ids))) return false;
+        let since = cursorFor(room);
+        while (!stopped) {
+          const response = await fetch(gatewayBase() + "/v1/sync?room=" + encodeURIComponent(room) + "&since=" + since, {
+            headers: { authorization: "Bearer " + token },
+          });
+          if (!response.ok) return false;
+          const data = await response.json();
+          selfName = String(data.participant || selfName || "").trim();
+          const messages = Array.isArray(data.messages) ? data.messages : [];
+          const events = Array.isArray(data.events) ? data.events : [];
+          for (const message of messages) if (message?.id) known.set(message.id, message);
+          // Retry receipts for known incoming messages until the server confirms them.
+          await Promise.all(Array.from(known.values()).map(markDelivered));
+          if (messages.length) {
+            syncNow();
+            const ids = messages.map((message) => message.id).filter(Boolean);
+            if (!(await waitForDisplay(ids))) return false;
+          }
+          decorateFeed();
+          const next = Number(data.cursor);
+          if (!Number.isSafeInteger(next) || next < since) return false;
+          if (next > since) {
+            setCursor(room, next);
+            since = next;
+          }
+          markVisibleReads(room);
+          // The server uses a fixed page size of 80. Continue only after this page
+          // has been rendered and its cursor safely committed.
+          if (events.length < 80 || next === Number(cursorFor(room)) && events.length === 0) return true;
+          if (next === since && events.length === 80) {
+            // since was advanced above; the next request starts after this page.
+            continue;
+          }
         }
-        decorateFeed();
-        const next = Number(data.cursor);
-        if (Number.isSafeInteger(next) && next >= since) setCursor(room, next);
-        markVisibleReads(room);
-        return true;
+        return false;
       } catch (_) {
         return false;
       } finally {
