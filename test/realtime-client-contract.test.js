@@ -43,3 +43,12 @@ test("read receipts are tied to a visible message id", () => {
   assert.match(method, /markRead\(id, message\.room \|\| room\)/);
   assert.doesNotMatch(method, /markRead\(room\)/);
 });
+
+test("feed rows use the renderer's stable message id instead of sender/text matching", () => {
+  const start = source.indexOf("  function decorateFeed()");
+  const end = source.indexOf("  function messageVisible", start);
+  const method = source.slice(start, end);
+  assert.match(method, /\.msg\[data-mid\]:not\(\[data-acr-id\]\)/);
+  assert.match(method, /element\.dataset\.acrId = id/);
+  assert.doesNotMatch(method, /querySelector\("\.meta"\)/);
+});
