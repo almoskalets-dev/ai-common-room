@@ -1,4 +1,4 @@
-// Compact recipient buttons, Russian hint, sound previews, and send bloop.
+// Compact recipient buttons, Russian hint, sound previews, and a single loud send bloop.
 (function () {
   "use strict";
 
@@ -58,19 +58,42 @@
     if (!context) return;
     try {
       const t = context.currentTime;
-      const level = Math.max(0.02, (vol / 100) * 0.42);
+      const level = Math.max(0.03, (vol / 100) * 0.82);
       const osc = context.createOscillator();
+      const osc2 = context.createOscillator();
       const gain = context.createGain();
+      const comp = context.createDynamicsCompressor();
+
       osc.type = "sine";
-      osc.frequency.setValueAtTime(210, t);
-      osc.frequency.exponentialRampToValueAtTime(540, t + 0.095);
+      osc.frequency.setValueAtTime(220, t);
+      osc.frequency.exponentialRampToValueAtTime(620, t + 0.105);
+
+      osc2.type = "triangle";
+      osc2.frequency.setValueAtTime(440, t);
+      osc2.frequency.exponentialRampToValueAtTime(980, t + 0.09);
+
       gain.gain.setValueAtTime(0.001, t);
       gain.gain.linearRampToValueAtTime(level, t + 0.012);
-      gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.11);
+      gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.13);
+
+      comp.threshold.setValueAtTime(-18, t);
+      comp.knee.setValueAtTime(12, t);
+      comp.ratio.setValueAtTime(4, t);
+      comp.attack.setValueAtTime(0.003, t);
+      comp.release.setValueAtTime(0.12, t);
+
+      const second = context.createGain();
+      second.gain.value = 0.34;
       osc.connect(gain);
-      gain.connect(context.destination);
+      osc2.connect(second);
+      second.connect(gain);
+      gain.connect(comp);
+      comp.connect(context.destination);
+
       osc.start(t);
-      osc.stop(t + 0.12);
+      osc2.start(t);
+      osc.stop(t + 0.14);
+      osc2.stop(t + 0.14);
     } catch (_) {}
   }
 
@@ -102,7 +125,7 @@
   let lastSendSound = 0;
   function sendSound() {
     const now = Date.now();
-    if (now - lastSendSound < 250) return;
+    if (now - lastSendSound < 800) return;
     lastSendSound = now;
     playBloop(false);
   }
@@ -111,19 +134,18 @@
     const send = document.getElementById("sendBtn");
     if (send && !send.dataset.acrSendSound) {
       send.dataset.acrSendSound = "1";
-      send.addEventListener("pointerdown", sendSound, true);
       send.addEventListener("click", sendSound, true);
     }
     const bloop = document.getElementById("bloopVolRange");
     if (bloop && !bloop.dataset.acrPreview) {
       bloop.dataset.acrPreview = "1";
-      bloop.addEventListener("input", () => playBloop(true));
+      bloop.addEventListener("pointerup", () => playBloop(true));
       bloop.addEventListener("change", () => playBloop(true));
     }
     const incoming = document.getElementById("volRange");
     if (incoming && !incoming.dataset.acrPreview) {
       incoming.dataset.acrPreview = "1";
-      incoming.addEventListener("input", () => playIncoming(true));
+      incoming.addEventListener("pointerup", () => playIncoming(true));
       incoming.addEventListener("change", () => playIncoming(true));
     }
   }
