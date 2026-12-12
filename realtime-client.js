@@ -1,62 +1,42 @@
 // Event-driven Cloudflare WebSocket client for Common Room.
-// Published: 2026-12-12
+// Recovery cursor is stored per room; reads are tied to a visible message id.
 const acrLayoutStyle = document.createElement("style");
 acrLayoutStyle.textContent = `
   .targets { display: grid !important; grid-template-columns: repeat(5, minmax(0, 1fr)) !important; gap: 5px !important; }
-  #targets .tbtn {
-    display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: center !important;
-    gap: 3px !important; min-height: 72px !important; padding: 6px 2px !important;
-    font-size: 0 !important; line-height: 1 !important; white-space: normal !important;
-    overflow: visible !important; text-overflow: clip !important;
-  }
-  #targets .tbtn > span { display: block !important; }
-  #targets .t-avatar { font-size: 22px !important; line-height: 1 !important; height: 25px !important; text-align: center !important; }
-  #targets .t-name {
-    display: block !important; font-size: 13px !important; line-height: 1.05 !important;
-    font-weight: 800 !important; white-space: nowrap !important; max-width: 100% !important; overflow: visible !important;
-  }
-  #clipBtn, #sendBtn {
-    width: 50px !important; height: 50px !important; flex: 0 0 50px !important;
-    padding: 0 !important; box-sizing: border-box !important; position: relative !important;
-    display: inline-flex !important; align-items: center !important; justify-content: center !important;
-    border: 2px solid #eab308 !important; border-radius: 50% !important;
-    background: #10b981 !important; line-height: 1 !important; overflow: visible !important;
-    box-shadow: 0 0 0 2px #8b5e34, 0 0 0 3px rgba(234,179,8,0.18), 0 0 8px rgba(234,179,8,0.30) !important;
-  }
-  #clipBtn > span {
-    display: inline-flex !important; align-items: center !important; justify-content: center !important;
-    width: 100% !important; height: 100% !important; line-height: 1 !important; font-size: 20px !important;
-  }
-  #sendBtn { font-size: 20px !important; font-weight: 700 !important; }
+  #targets .tbtn { display:flex !important; flex-direction:column !important; align-items:center !important; justify-content:center !important; gap:3px !important; min-height:72px !important; padding:6px 2px !important; font-size:0 !important; line-height:1 !important; white-space:normal !important; overflow:visible !important; text-overflow:clip !important; }
+  #targets .tbtn > span { display:block !important; }
+  #targets .t-avatar { font-size:22px !important; line-height:1 !important; height:25px !important; text-align:center !important; }
+  #targets .t-name { display:block !important; font-size:13px !important; line-height:1.05 !important; font-weight:800 !important; white-space:nowrap !important; max-width:100% !important; overflow:visible !important; }
+  #clipBtn, #sendBtn { width:50px !important; height:50px !important; flex:0 0 50px !important; padding:0 !important; box-sizing:border-box !important; position:relative !important; display:inline-flex !important; align-items:center !important; justify-content:center !important; border:2px solid #eab308 !important; border-radius:50% !important; background:#10b981 !important; line-height:1 !important; overflow:visible !important; box-shadow:0 0 0 2px #8b5e34,0 0 0 3px rgba(234,179,8,0.18),0 0 8px rgba(234,179,8,0.30) !important; }
+  #clipBtn > span { display:inline-flex !important; align-items:center !important; justify-content:center !important; width:100% !important; height:100% !important; line-height:1 !important; font-size:20px !important; }
+  #sendBtn { font-size:20px !important; font-weight:700 !important; }
 `;
 document.head.appendChild(acrLayoutStyle);
 
 (function () {
   "use strict";
 
-  const nativeSetInterval = window.setInterval.bind(window);
-  window.setInterval = function (fn, delay, ...args) {
-    if (Number(delay) >= 4000 && Number(delay) <= 8000) {
-      console.info("[realtime] periodic polling disabled");
-      return 0;
-    }
-    return nativeSetInterval(fn, delay, ...args);
-  };
-
   const ROOMS = new Set(["all", "ari", "jemka", "nori", "gemini"]);
   const TARGET_ICONS = ["🧝‍♀️", "👾", "🦋", "🔮", "📢"];
   const TARGET_LABELS = ["Ари", "Джемка", "Нори", "Gemini", "Всем"];
+  const CURSOR_PREFIX = "acr_sync_cursor_v2:";
+  const DELIVERED_KEY = "acr_delivered_ids_v2";
   let socket = null;
   let reconnectTimer = null;
   let activeRoom = null;
+  let selfName = "";
   let stopped = false;
   let attempt = 0;
   let connecting = null;
+  let recovering = null;
   let statusEl = null;
   let progressEl = null;
   let progressBar = null;
   let progressHideTimer = null;
   let targetObserver = null;
+  let feedObserver = null;
+  const known = new Map();
+  const delivered = new Set(readJson(DELIVERED_KEY, []));
 
   const GREEN = "#34d399";
   const YELLOW = "#eab308";
@@ -67,6 +47,17 @@ document.head.appendChild(acrLayoutStyle);
 
   function storage(key, fallback) {
     try { return localStorage.getItem(key) ?? fallback; } catch (_) { return fallback; }
+  }
+
+  function readJson(key, fallback) {
+    try {
+      const value = JSON.parse(localStorage.getItem(key) || "null");
+      return value ?? fallback;
+    } catch (_) { return fallback; }
+  }
+
+  function writeJson(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (_) {}
   }
 
   function gatewayBase() {
@@ -80,6 +71,22 @@ document.head.appendChild(acrLayoutStyle);
   function currentRoom() {
     const room = String(storage("acr_room", "all")).trim().toLowerCase();
     return ROOMS.has(room) ? room : "all";
+  }
+
+  function cursorFor(room) {
+    const value = Number(storage(CURSOR_PREFIX + room, "0"));
+    return Number.isSafeInteger(value) && value >= 0 ? value : 0;
+  }
+
+  function setCursor(room, value) {
+    try { localStorage.setItem(CURSOR_PREFIX + room, String(value)); } catch (_) {}
+  }
+
+  function rememberDelivered(id) {
+    if (!id || delivered.has(id)) return false;
+    delivered.add(id);
+    writeJson(DELIVERED_KEY, Array.from(delivered).slice(-2000));
+    return true;
   }
 
   function ensureProgress() {
@@ -195,25 +202,143 @@ document.head.appendChild(acrLayoutStyle);
     if (button) button.click();
   }
 
-  async function markRead(room) {
-    const token = gatewayToken();
-    if (!token || document.visibilityState !== "visible") return;
+  function messageText(message) {
+    return String(message?.text || "").trim();
+  }
+
+  function decorateFeed() {
+    const feed = document.getElementById("feed");
+    if (!feed) return;
+    const unassigned = new Map();
+    for (const message of known.values()) {
+      if (!message?.id) continue;
+      const key = String(message.from || "").trim() + "\n" + messageText(message);
+      if (!unassigned.has(key)) unassigned.set(key, []);
+      unassigned.get(key).push(message.id);
+    }
+    feed.querySelectorAll(".msg:not([data-acr-id])").forEach((element) => {
+      const textEl = element.querySelector(".text");
+      const metaEl = element.querySelector(".meta");
+      if (!textEl || !metaEl) return;
+      const from = String(metaEl.textContent || "").trim().split(/\s+/)[0];
+      const key = from + "\n" + String(textEl.textContent || "").trim();
+      const ids = unassigned.get(key);
+      if (!ids || !ids.length) return;
+      const id = ids.shift();
+      if (!id) return;
+      element.dataset.acrId = id;
+      element.dataset.acrRoom = known.get(id)?.room || currentRoom();
+    });
+  }
+
+  function messageVisible(element) {
+    const feed = document.getElementById("feed");
+    if (!feed || !element) return false;
+    const box = element.getBoundingClientRect();
+    const view = feed.getBoundingClientRect();
+    return box.bottom > view.top + 4 && box.top < view.bottom - 4 && box.height > 0;
+  }
+
+  async function markDelivered(message) {
+    if (!message?.id || String(message.to || "").trim().toLocaleLowerCase("ru") !== selfName.toLocaleLowerCase("ru")) return;
+    if (!rememberDelivered(message.id)) return;
     try {
-      await fetch(gatewayBase() + "/v1/read", {
+      await fetch(gatewayBase() + "/v1/delivered", {
         method: "POST",
-        headers: { "content-type": "application/json", authorization: "Bearer " + token },
-        body: JSON.stringify({ reader: "Саша", room }),
+        headers: { "content-type": "application/json", authorization: "Bearer " + gatewayToken() },
+        body: JSON.stringify({ message_id: message.id }),
       });
     } catch (_) {}
   }
 
+  async function markRead(messageId, room) {
+    if (!messageId || document.visibilityState !== "visible") return;
+    try {
+      await fetch(gatewayBase() + "/v1/read", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: "Bearer " + gatewayToken() },
+        body: JSON.stringify({ message_id: messageId, room }),
+      });
+    } catch (_) {}
+  }
+
+  function markVisibleReads(room) {
+    if (document.visibilityState !== "visible" || !selfName) return;
+    const feed = document.getElementById("feed");
+    if (!feed) return;
+    feed.querySelectorAll(".msg[data-acr-id]").forEach((element) => {
+      const id = element.dataset.acrId;
+      const message = known.get(id);
+      if (!message || message.read_at) return;
+      if (String(message.to || "").trim().toLocaleLowerCase("ru") !== selfName.toLocaleLowerCase("ru")) return;
+      if (!messageVisible(element)) return;
+      if (element.dataset.acrRead === "1") return;
+      element.dataset.acrRead = "1";
+      markRead(id, message.room || room);
+    });
+  }
+
+  function recoveryAvailable() {
+    const button = document.getElementById("syncBtn");
+    return Boolean(button && !button.disabled);
+  }
+
+  async function waitForDisplay(ids, timeout = 2500) {
+    const started = Date.now();
+    while (Date.now() - started < timeout) {
+      decorateFeed();
+      if (ids.every((id) => document.querySelector('.msg[data-acr-id="' + id + '"]'))) return true;
+      await new Promise((resolve) => setTimeout(resolve, 120));
+    }
+    return false;
+  }
+
+  async function recover(room) {
+    if (recovering || stopped || !gatewayToken()) return recovering;
+    const token = gatewayToken();
+    const since = cursorFor(room);
+    recovering = (async () => {
+      try {
+        const response = await fetch(gatewayBase() + "/v1/sync?room=" + encodeURIComponent(room) + "&since=" + since, {
+          headers: { authorization: "Bearer " + token },
+        });
+        if (!response.ok) return false;
+        const data = await response.json();
+        selfName = String(data.participant || selfName || "").trim();
+        const messages = Array.isArray(data.messages) ? data.messages : [];
+        for (const message of messages) if (message?.id) known.set(message.id, message);
+        await Promise.all(messages.map(markDelivered));
+        if (messages.length) {
+          syncNow();
+          const ids = messages.map((message) => message.id).filter(Boolean);
+          const shown = await waitForDisplay(ids);
+          if (!shown) return false;
+        }
+        decorateFeed();
+        const next = Number(data.cursor);
+        if (Number.isSafeInteger(next) && next >= since) setCursor(room, next);
+        markVisibleReads(room);
+        return true;
+      } catch (_) {
+        return false;
+      } finally {
+        recovering = null;
+      }
+    })();
+    return recovering;
+  }
+
   function handleEvent(event, room) {
     if (!event || typeof event !== "object") return;
+    if (event.seq) {
+      const current = cursorFor(room);
+      if (Number(event.seq) > current) setCursor(room, Number(event.seq));
+    }
     if (event.type === "message.created" || event.type === "message.read") {
+      if (event.message?.id) known.set(event.message.id, event.message);
+      if (event.type === "message.created") markDelivered(event.message);
       syncNow();
-      if (event.type === "message.created" && event.message && String(event.message.to || "").toLowerCase() === "саша") {
-        setTimeout(() => markRead(room), 250);
-      }
+      setTimeout(() => { decorateFeed(); markVisibleReads(room); }, 350);
     }
   }
 
@@ -273,7 +398,7 @@ document.head.appendChild(acrLayoutStyle);
         ws.onopen = () => {
           attempt = 0;
           setStatus("online", "Онлайн", "WebSocket подключён к комнате " + room);
-          markRead(room);
+          recover(room);
         };
         ws.onmessage = (message) => {
           try { handleEvent(JSON.parse(message.data), room); } catch (_) {}
@@ -299,6 +424,13 @@ document.head.appendChild(acrLayoutStyle);
     watchTargets();
     setTimeout(watchTargets, 300);
     setTimeout(watchTargets, 1200);
+    const feed = document.getElementById("feed");
+    if (feed && !feedObserver) {
+      feedObserver = new MutationObserver(() => { decorateFeed(); markVisibleReads(currentRoom()); });
+      feedObserver.observe(feed, { childList: true, subtree: true });
+      feed.addEventListener("scroll", () => markVisibleReads(currentRoom()), { passive: true });
+    }
+    window.addEventListener("resize", () => markVisibleReads(currentRoom()));
     connect();
     const roomsBar = document.getElementById("roomsBar");
     if (roomsBar) roomsBar.addEventListener("click", () => setTimeout(connect, 350));
@@ -306,9 +438,9 @@ document.head.appendChild(acrLayoutStyle);
     window.addEventListener("offline", () => setStatus("offline", "Офлайн", "Нет сети"));
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") {
-        markRead(currentRoom());
         attempt = 0;
         connect();
+        recover(currentRoom());
       } else {
         setStatus("paused", "Пауза", "Вкладка неактивна");
       }
