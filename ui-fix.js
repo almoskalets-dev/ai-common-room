@@ -26,24 +26,35 @@
   }
 
   let audioCtx = null;
-  function getCtx() {
+  function unlockAudio() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
     if (!audioCtx) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (AC) { try { audioCtx = new AC(); } catch (_) { audioCtx = null; } }
+      try { audioCtx = new AC(); } catch (_) { return null; }
     }
-    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+    if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+    if (!audioCtx.__acrUnlocked) {
+      audioCtx.__acrUnlocked = true;
+      try {
+        const buffer = audioCtx.createBuffer(1, 1, 22050);
+        const source = audioCtx.createBufferSource();
+        source.buffer = buffer;
+        source.connect(audioCtx.destination);
+        source.start(0);
+      } catch (_) {}
+    }
     return audioCtx;
   }
 
-  function enabled(key, fallback) {
-    try { return localStorage.getItem(key) !== "0"; } catch (_) { return fallback; }
+  function enabled(key) {
+    try { return localStorage.getItem(key) !== "0"; } catch (_) { return true; }
   }
 
   function playBloop(preview) {
-    if (!preview && (!enabled("acr_sound_on", true) || !enabled("acr_bloop", true))) return;
+    if (!preview && (!enabled("acr_sound_on") || !enabled("acr_bloop"))) return;
     const slider = document.getElementById("bloopVolRange");
     const vol = slider ? Number(slider.value) : 75;
-    const context = getCtx();
+    const context = unlockAudio();
     if (!context) return;
     try {
       const t = context.currentTime;
@@ -64,10 +75,10 @@
   }
 
   function playIncoming(preview) {
-    if (!preview && !enabled("acr_sound_on", true)) return;
+    if (!preview && !enabled("acr_sound_on")) return;
     const slider = document.getElementById("volRange");
     const vol = slider ? Number(slider.value) : 85;
-    const context = getCtx();
+    const context = unlockAudio();
     if (!context) return;
     try {
       const level = Math.max(0.03, (vol / 100) * 0.85);
@@ -88,11 +99,20 @@
     } catch (_) {}
   }
 
+  let lastSendSound = 0;
+  function sendSound() {
+    const now = Date.now();
+    if (now - lastSendSound < 250) return;
+    lastSendSound = now;
+    playBloop(false);
+  }
+
   function wireSound() {
     const send = document.getElementById("sendBtn");
     if (send && !send.dataset.acrSendSound) {
       send.dataset.acrSendSound = "1";
-      send.addEventListener("click", () => playBloop(false), true);
+      send.addEventListener("pointerdown", sendSound, true);
+      send.addEventListener("click", sendSound, true);
     }
     const bloop = document.getElementById("bloopVolRange");
     if (bloop && !bloop.dataset.acrPreview) {
@@ -108,10 +128,8 @@
     }
   }
 
-  document.querySelectorAll("#targets .tbtn").forEach((button) => {
-    button.type = "button";
-    button.setAttribute("type", "button");
-  });
+  document.addEventListener("pointerdown", unlockAudio, { capture: true, once: true });
+  document.addEventListener("touchstart", unlockAudio, { capture: true, once: true });
 
   const root = document.getElementById("targets");
   if (root) {
