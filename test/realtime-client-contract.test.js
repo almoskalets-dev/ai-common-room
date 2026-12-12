@@ -1,0 +1,45 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+
+const source = fs.readFileSync(new URL("../realtime-client.js", import.meta.url), "utf8");
+
+test("recovery is tracked independently per room", () => {
+  assert.match(source, /const recovering = new Map\(\)/);
+  assert.match(source, /if \(recovering\.has\(room\)\) return recovering\.get\(room\)/);
+  assert.match(source, /recovering\.delete\(room\)/);
+});
+
+test("WebSocket event sequence is not committed before sync recovery", () => {
+  const start = source.indexOf("  function handleEvent(event, room)");
+  const end = source.indexOf("  function closeSocket()", start);
+  assert.notEqual(start, -1);
+  const handler = source.slice(start, end);
+  assert.doesNotMatch(handler, /setCursor\(/);
+  assert.match(handler, /recover\(room\)/);
+});
+
+test("delivery receipt is persisted only after server acknowledgement", () => {
+  const start = source.indexOf("  async function markDelivered(message)");
+  const end = source.indexOf("  async function markRead", start);
+  const method = source.slice(start, end);
+  assert.match(method, /if \(!response\.ok\) return false/);
+  assert.match(method, /rememberDelivered\(id\)/);
+  assert.ok(method.indexOf("if (!response.ok) return false") < method.indexOf("rememberDelivered(id)"));
+});
+
+test("read receipt is marked locally only after server acknowledgement", () => {
+  assert.match(source, /acrReadPending/);
+  assert.match(source, /markRead\(id, message\.room \|\| room\)\.then\(\(ok\) => \{/);
+  assert.match(source, /if \(ok\) element\.dataset\.acrRead = "1"/);
+  assert.match(source, /delete element\.dataset\.acrReadPending/);
+});
+
+test("read receipts are tied to a visible message id", () => {
+  const start = source.indexOf("  function markVisibleReads(room)");
+  const end = source.indexOf("  function recoveryAvailable()", start);
+  const method = source.slice(start, end);
+  assert.match(method, /messageVisible\(element\)/);
+  assert.match(method, /markRead\(id, message\.room \|\| room\)/);
+  assert.doesNotMatch(method, /markRead\(room\)/);
+});
