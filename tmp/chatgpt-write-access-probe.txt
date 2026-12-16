@@ -1,0 +1,2 @@
+Temporary GitHub connector write-access test.
+Created and scheduled for deletion in the same test.
