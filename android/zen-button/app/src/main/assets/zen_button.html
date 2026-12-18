@@ -37,7 +37,8 @@
         html, body {
             width: 100%;
             height: 100%;
-            height: 100dvh;
+            min-height: 100vh;
+            min-height: 100dvh;
             overflow: hidden;
             background-color: var(--bg);
             color: var(--text);
@@ -50,7 +51,7 @@
             flex-direction: column;
             justify-content: space-between;
             align-items: center;
-            padding: max(16px, env(safe-area-inset-top)) 18px max(18px, env(safe-area-inset-bottom));
+            padding: max(12px, env(safe-area-inset-top)) 18px max(12px, env(safe-area-inset-bottom));
             background-image:
                 radial-gradient(circle at 50% 20%, rgba(139, 92, 246, 0.22) 0%, transparent 55%),
                 radial-gradient(circle at 50% 85%, rgba(236, 72, 153, 0.14) 0%, transparent 55%);
@@ -104,17 +105,16 @@
             width: 7px;
             height: 7px;
             border-radius: 50%;
-            background: var(--emerald);
-            box-shadow: 0 0 8px var(--emerald);
-            animation: blink 2s infinite;
+            background: #9ca3af;
+            box-shadow: none;
+            transition: background .2s ease, box-shadow .2s ease;
         }
 
-        @keyframes blink {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.35; }
-        }
+        .status-dot.online { background: var(--emerald); box-shadow: 0 0 8px var(--emerald); }
+        .status-dot.checking { background: #fbbf24; box-shadow: 0 0 8px #fbbf24; }
+        .status-dot.offline { background: #f87171; box-shadow: 0 0 8px #f87171; }
 
-        /* Кнопка скачивания HTML */
+        /* Кнопка обновления фраз */
         .download-btn {
             display: inline-flex;
             align-items: center;
@@ -420,10 +420,10 @@
             backdrop-filter: blur(6px);
             -webkit-backdrop-filter: blur(6px);
             display: none;
-            align-items: flex-end;
+            align-items: stretch;
             justify-content: center;
             z-index: 50;
-            padding: 12px;
+            padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom));
         }
 
         .modal-backdrop.open {
@@ -433,13 +433,18 @@
         .modal-sheet {
             width: 100%;
             max-width: 440px;
-            max-height: 82dvh;
+            height: 100%;
+            max-height: 100%;
+            min-height: 0;
+            overflow: hidden;
             background: var(--card);
             border: 1px solid rgba(139, 92, 246, 0.4);
             border-radius: 24px;
             padding: 18px;
             display: flex;
+            flex: 1;
             flex-direction: column;
+            min-height: 0;
             gap: 12px;
             box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.8);
             animation: slideUp 0.22s ease-out;
@@ -521,7 +526,9 @@
             flex-direction: column;
             gap: 8px;
             padding-right: 2px;
-            max-height: 40dvh;
+            flex: 1;
+            min-height: 0;
+            max-height: none;
         }
 
         .phrase-item {
@@ -568,16 +575,16 @@
     <header class="header">
         <div class="top-row">
             <div class="status-badge">
-                <span class="status-dot"></span>
-                Оффлайн-дзен
+                <span id="status-dot" class="status-dot checking"></span>
+                <span id="status-label">Проверка связи…</span>
             </div>
-            <button id="download-btn" class="download-btn" type="button">
+            <button id="refresh-btn" class="download-btn" type="button">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                     <polyline points="7 10 12 15 17 10"></polyline>
                     <line x1="12" y1="15" x2="12" y2="3"></line>
                 </svg>
-                Скачать .html
+                Обновить фразы
             </button>
         </div>
 
@@ -631,9 +638,7 @@
                 </svg>
             </button>
         </div>
-        <p class="tip-text">
-            Чтобы поставить как приложение: нажми <strong>«Скачать .html»</strong>, открой файл в Chrome → меню <strong>⋮</strong> → <strong>«Добавить на главный экран»</strong>.
-        </p>
+
     </footer>
 
     <!-- Модалка для своих фраз -->
@@ -643,7 +648,7 @@
                 <h2 class="modal-title">Свои фразы</h2>
                 <button id="close-modal-btn" class="close-btn" type="button" aria-label="Закрыть">×</button>
             </div>
-            <p class="modal-hint">Новые фразы сохраняются в памяти браузера и сразу замешиваются в текущую колоду.</p>
+            <p class="modal-hint">Твои фразы хранятся на телефоне и доступны даже без интернета.</p>
             <div class="input-row">
                 <input id="custom-phrase-input" class="phrase-input" type="text" maxlength="140" placeholder="Впиши свою мантру...">
                 <button id="save-phrase-btn" class="add-btn" type="button">+</button>
@@ -764,6 +769,8 @@
             const STORAGE_COUNT = 'zen_poh_count_v4';
             const STORAGE_CUSTOM = 'zen_poh_custom_v4';
             const STORAGE_SOUND = 'zen_poh_sound_v4';
+            const STORAGE_REMOTE = 'zen_poh_remote_v1';
+            const REMOTE_URL = 'https://raw.githubusercontent.com/almoskalets-dev/ai-common-room/feature/zen-button-polish-online/android/zen-button/remote-phrases.json';
 
             // 3. Состояние
             let clickCount = parseInt(localStorage.getItem(STORAGE_COUNT) || '0', 10);
@@ -779,6 +786,11 @@
             }
 
             let soundEnabled = localStorage.getItem(STORAGE_SOUND) !== 'false';
+            let remotePhrases = [];
+            try {
+                const savedRemote = JSON.parse(localStorage.getItem(STORAGE_REMOTE) || '[]');
+                if (Array.isArray(savedRemote)) remotePhrases = savedRemote.filter(p => typeof p === 'string');
+            } catch (err) { remotePhrases = []; }
             let deck = [];
             let lastPhrase = '';
 
@@ -790,7 +802,9 @@
             const soundToggleBtn = document.getElementById('sound-toggle-btn');
             const iconSoundOn = document.getElementById('icon-sound-on');
             const iconSoundOff = document.getElementById('icon-sound-off');
-            const downloadBtn = document.getElementById('download-btn');
+            const refreshBtn = document.getElementById('refresh-btn');
+            const statusDot = document.getElementById('status-dot');
+            const statusLabel = document.getElementById('status-label');
             const toastEl = document.getElementById('toast');
 
             const openModalBtn = document.getElementById('open-modal-btn');
@@ -814,7 +828,35 @@
 
             // 6. Алгоритм «колоды / мешочка» (Фишер-Йетс)
             function getAllPhrases() {
-                return DEFAULT_PHRASES.concat(customPhrases);
+                return DEFAULT_PHRASES.concat(remotePhrases, customPhrases);
+            }
+
+            function setConnectionState(state, label) {
+                statusDot.className = 'status-dot ' + state;
+                statusLabel.textContent = label;
+            }
+
+            async function refreshRemotePhrases(showResult) {
+                setConnectionState('checking', 'Проверяю связь…');
+                refreshBtn.disabled = true;
+                try {
+                    const response = await fetch(REMOTE_URL + '?v=' + Date.now(), { cache: 'no-store' });
+                    if (!response.ok) throw new Error('HTTP ' + response.status);
+                    const payload = await response.json();
+                    if (!payload || !Array.isArray(payload.phrases)) throw new Error('Invalid phrase list');
+                    const fresh = payload.phrases.filter(p => typeof p === 'string' && p.trim().length > 0 && p.length <= 140);
+                    remotePhrases = Array.from(new Set(fresh));
+                    localStorage.setItem(STORAGE_REMOTE, JSON.stringify(remotePhrases));
+                    refillDeck();
+                    updateCounters();
+                    setConnectionState('online', 'Онлайн');
+                    if (showResult) showToast('Обновлено фраз: ' + remotePhrases.length);
+                } catch (err) {
+                    setConnectionState('offline', 'Нет связи · офлайн');
+                    if (showResult) showToast(remotePhrases.length ? 'Нет сети. Использую сохранённые фразы.' : 'Нет сети. Работаю офлайн.');
+                } finally {
+                    refreshBtn.disabled = false;
+                }
             }
 
             function shuffleArray(arr) {
@@ -1031,24 +1073,8 @@
                 showToast(soundEnabled ? 'Звук: ТУРБО' : 'Звук выключен');
             });
 
-            // 11. Скачивание самого себя как .html
-            downloadBtn.addEventListener('click', function () {
-                try {
-                    const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
-                    const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = url;
-                    a.download = 'zen_button.html';
-                    document.body.appendChild(a);
-                    a.click();
-                    document.body.removeChild(a);
-                    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-                    showToast('Файл zen_button.html скачивается');
-                } catch (err) {
-                    showToast('Не удалось скачать файл');
-                }
-            });
+            // 11. Обновление фраз из сети
+            refreshBtn.addEventListener('click', function () { refreshRemotePhrases(true); });
 
             // 12. Управление своими фразами
             function renderCustomList() {
@@ -1128,6 +1154,7 @@
             refillDeck();
             updateSoundUI();
             updateCounters();
+            refreshRemotePhrases(false);
             window.addEventListener('load', animateParticles);
             animateParticles();
         })();
