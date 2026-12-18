@@ -2,7 +2,7 @@ name: Build Zen Button APK
 
 on:
   push:
-    branches: [main, "feature/zen-button-android-apk"]
+    branches: [main, "feature/zen-button-android-apk", "feature/zen-button-polish-online"]
     paths:
       - "android/zen-button/**"
       - ".github/workflows/zen-button-apk.yml"
