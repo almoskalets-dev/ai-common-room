@@ -24,7 +24,7 @@ jobs:
       - name: Check out target branch
         uses: actions/checkout@v4
         with:
-          ref: ${{ env.TARGET_BRANCH }}
+          ref: feature/zen-button-polish-online
           fetch-depth: 0
 
       - name: Check Dropbox credentials
