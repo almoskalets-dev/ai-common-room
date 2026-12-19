@@ -37,7 +37,7 @@ jobs:
           set -euo pipefail
           for name in APP_KEY APP_SECRET REFRESH_TOKEN; do
             if [[ -z "${!name}" ]]; then
-              echo "::error::Missing GitHub Actions secret: DROPBOX_${name#APP_}"
+              echo "::error::Missing GitHub Actions secret: DROPBOX_${name}"
               exit 1
             fi
           done
@@ -76,7 +76,7 @@ jobs:
             curl --fail --silent --show-error --location \
               --request POST \
               --header "Authorization: Bearer $DROPBOX_ACCESS_TOKEN" \
-              --header "Dropbox-API-Arg: {\\"path\\":\\"$source\\"}" \
+              --header "Dropbox-API-Arg: {\"path\":\"$source\"}" \
               https://content.dropboxapi.com/2/files/download \
               --output "$output"
 
