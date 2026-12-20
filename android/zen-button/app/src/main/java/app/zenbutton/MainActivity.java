@@ -40,7 +40,7 @@ public class MainActivity extends Activity {
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setMediaPlaybackRequiresUserGesture(true);
-        settings.setAllowFileAccess(false);
+        settings.setAllowFileAccess(true); // Нужен для локальных PNG из android_asset.
         settings.setAllowContentAccess(false);
         webView.setWebChromeClient(new WebChromeClient());
         setContentView(webView);
