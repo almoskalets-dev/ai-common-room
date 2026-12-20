@@ -944,12 +944,325 @@
         }
         .stats-bar, .mantra-box { border-radius: 8px; }
 
+    
+        /* Единая компоновка по эталону Джемки */
+        html, body {
+            width: 100%;
+            min-width: 0;
+            min-height: 100%;
+            height: auto;
+            overflow-x: hidden;
+            overflow-y: auto;
+            background: #04130d;
+        }
+        body {
+            min-height: 100dvh;
+            height: auto;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            gap: clamp(8px, 1.2dvh, 14px);
+            padding: max(22px, env(safe-area-inset-top)) clamp(16px, 4vw, 24px) max(18px, env(safe-area-inset-bottom));
+            background:
+                radial-gradient(ellipse at 50% 45%, rgba(22, 115, 70, .23), transparent 44%),
+                radial-gradient(ellipse at 50% 8%, rgba(203, 158, 61, .17), transparent 38%),
+                linear-gradient(180deg, #03130c 0%, #062116 52%, #03130d 100%);
+        }
+        body::before, body::after { content: none !important; display: none !important; }
+        .header, .main, .footer {
+            width: min(100%, 460px);
+            max-width: 460px;
+            flex-shrink: 0;
+            position: relative;
+            z-index: 10;
+        }
+        .header {
+            gap: clamp(6px, 1.1dvh, 10px);
+        }
+        .top-row {
+            gap: 10px;
+            align-items: center;
+        }
+        .status-badge, .refresh-btn {
+            min-height: 42px;
+            border: 2px solid rgba(218, 184, 103, .78);
+            border-radius: 22px;
+            color: #f1d995;
+            background: linear-gradient(135deg, rgba(14, 58, 39, .96), rgba(69, 53, 22, .72));
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 3px 10px rgba(0,0,0,.25);
+            font-size: clamp(12px, 3.2vw, 15px);
+            letter-spacing: .01em;
+        }
+        .status-badge { padding: 7px 13px; }
+        .refresh-btn { padding: 8px 14px; }
+        .title {
+            font-size: clamp(30px, 8vw, 42px);
+            line-height: 1.02;
+            letter-spacing: .005em;
+            font-weight: 950;
+            color: #f4d98f;
+            background: linear-gradient(180deg, #fff0bd 0%, #e8c46d 48%, #a8782b 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-stroke: .45px rgba(75, 48, 10, .8);
+            filter: drop-shadow(0 3px 0 rgba(61, 39, 9, .75)) drop-shadow(0 0 14px rgba(225, 180, 75, .25));
+            text-align: center;
+        }
+        .subtitle {
+            margin-top: -3px;
+            color: #ead69c;
+            font-size: clamp(12px, 3.6vw, 17px);
+            font-weight: 850;
+            letter-spacing: .045em;
+            text-shadow: 0 2px 8px rgba(208, 166, 75, .2);
+        }
+        .stats-bar {
+            min-height: 76px;
+            padding: 10px 16px;
+            border: 2px solid rgba(218, 184, 103, .9);
+            border-radius: 7px;
+            background: linear-gradient(120deg, rgba(12, 54, 36, .96), rgba(66, 54, 27, .55));
+            box-shadow: inset 0 0 0 3px rgba(13, 73, 48, .8), inset 0 0 18px rgba(214, 175, 82, .13), 0 6px 18px rgba(0,0,0,.3);
+            position: relative;
+            overflow: hidden;
+        }
+        .stat-item { gap: 3px; position: relative; z-index: 1; }
+        .stat-label { color: #e9d8a9; font-size: clamp(12px, 3.2vw, 15px); font-weight: 750; }
+        .stat-value, .stat-value.pink {
+            color: #f3d68a;
+            font-size: clamp(23px, 6.3vw, 30px);
+            text-shadow: 0 2px 8px rgba(204, 157, 57, .18);
+        }
+        .main {
+            flex: 1 0 auto;
+            min-height: 450px;
+            display: grid;
+            grid-template-rows: minmax(240px, 1fr) 48px auto;
+            justify-items: center;
+            align-items: center;
+            align-content: stretch;
+            gap: 0;
+            padding: 2px 0 4px;
+            overflow: visible;
+        }
+        .zen-btn-wrapper {
+            width: clamp(210px, min(72vw, 37dvh), 310px);
+            height: auto;
+            aspect-ratio: 1;
+            margin: 0;
+            flex: none;
+            position: relative;
+            align-self: center;
+            justify-self: center;
+            transform: none !important;
+        }
+        .zen-btn-glow {
+            width: 112%;
+            height: 112%;
+            background: conic-gradient(from 0deg, #f4d77c, #55bd88, #54c7b5, #f4d77c);
+            filter: blur(25px);
+            opacity: .38;
+        }
+        .zen-btn {
+            width: 100%;
+            height: 100%;
+            padding: 0;
+            border: 4px solid #d7b35e;
+            border-radius: 50%;
+            overflow: hidden;
+            background: radial-gradient(circle at 50% 35%, #216443, #061b11 78%);
+            box-shadow: 0 0 0 5px rgba(207,166,75,.2), 0 0 0 10px rgba(31,113,75,.16), 0 18px 42px rgba(0,0,0,.58), inset 0 0 24px rgba(236,207,127,.22);
+            transform: none !important;
+            translate: none !important;
+            transition: box-shadow .12s ease, filter .12s ease;
+        }
+        .zen-btn:active, #zen-button:active {
+            transform: none !important;
+            box-shadow: 0 0 0 5px rgba(207,166,75,.24), 0 12px 30px rgba(20,116,76,.4), inset 0 0 24px rgba(236,207,127,.25);
+        }
+        .zen-robot-art {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            border-radius: 50%;
+            filter: drop-shadow(0 0 14px rgba(224,190,105,.3));
+        }
+        .zen-caption-arc {
+            width: clamp(230px, min(72vw, 310px), 310px);
+            height: 48px;
+            margin: -4px 0 0;
+            display: block;
+            overflow: visible;
+            fill: #f4d987;
+            font-family: Georgia, serif;
+            font-size: 15px;
+            font-weight: 900;
+            letter-spacing: 1.05px;
+            paint-order: stroke;
+            stroke: rgba(54,35,8,.92);
+            stroke-width: 2px;
+            filter: drop-shadow(0 2px 3px rgba(0,0,0,.85));
+            position: relative;
+            z-index: 2;
+        }
+        .mantra-box {
+            width: 100%;
+            min-height: 112px;
+            padding: 16px 22px;
+            border: 2px solid rgba(218,184,103,.92);
+            border-radius: 7px;
+            background: linear-gradient(135deg, rgba(12,53,35,.97), rgba(55,48,24,.64));
+            box-shadow: inset 0 0 0 3px rgba(13,73,48,.78), inset 0 0 24px rgba(197,158,67,.1), 0 7px 20px rgba(0,0,0,.28);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+            align-self: end;
+        }
+        .mantra-text {
+            position: relative;
+            z-index: 1;
+            font-size: clamp(19px, 5.2vw, 24px);
+            line-height: 1.4;
+            font-weight: 800;
+            color: #f5e8c5;
+            text-shadow: 0 2px 14px rgba(185,151,76,.2);
+            text-align: center;
+        }
+        .footer {
+            gap: 8px;
+            padding-bottom: 2px;
+        }
+        .controls-row { gap: 12px; }
+        .ctrl-btn {
+            min-height: 64px;
+            padding: 13px 16px;
+            border: 2px solid rgba(218,184,103,.85);
+            border-radius: 17px;
+            color: #f2e4bd;
+            background: linear-gradient(135deg, rgba(13,62,41,.98), rgba(78,63,29,.68));
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 0 0 3px rgba(18,82,55,.32), 0 6px 14px rgba(0,0,0,.25);
+            font-size: clamp(15px, 4.1vw, 19px);
+            white-space: nowrap;
+        }
+        .ctrl-btn.grow { min-width: 0; flex: 1 1 auto; }
+        .ctrl-btn.icon-only {
+            width: 76px;
+            min-width: 76px;
+            flex: 0 0 76px;
+            padding: 12px 0;
+            color: #f1d58b;
+        }
+        .ctrl-btn:active { transform: scale(.98); }
+        .toast {
+            top: calc(env(safe-area-inset-top) + 20px);
+            left: 50%;
+            max-width: calc(100vw - 48px);
+            white-space: normal;
+            text-align: center;
+            color: #f4dfa9;
+            background: rgba(5, 29, 18, .98);
+            border: 2px solid rgba(218,184,103,.8);
+            border-radius: 12px;
+            transform: translate(-50%, -160%);
+            opacity: 0;
+            visibility: hidden;
+            z-index: 60;
+        }
+        .toast.show {
+            transform: translate(-50%, 0);
+            opacity: 1;
+            visibility: visible;
+        }
+        .ornament-corners {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+            overflow: visible;
+        }
+        .screen-frame {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 45;
+            pointer-events: none;
+            overflow: visible;
+        }
+        .backdrop-ornament {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            opacity: .34;
+            pointer-events: none;
+        }
+        @media (max-height: 760px) {
+            body { gap: 5px; padding-top: max(12px, env(safe-area-inset-top)); padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+            .header { gap: 5px; }
+            .title { font-size: clamp(25px, 7vw, 34px); }
+            .stats-bar { min-height: 64px; padding: 7px 13px; }
+            .main { min-height: 365px; grid-template-rows: minmax(165px, 1fr) 38px auto; }
+            .zen-btn-wrapper { width: clamp(150px, min(58vw, 29dvh), 235px); }
+            .zen-caption-arc { height: 38px; width: clamp(205px, 62vw, 260px); font-size: 13px; }
+            .mantra-box { min-height: 88px; padding: 10px 15px; }
+            .mantra-text { font-size: clamp(17px, 4.7vw, 21px); }
+            .ctrl-btn { min-height: 54px; padding-top: 10px; padding-bottom: 10px; }
+            .ctrl-btn.icon-only { min-width: 66px; width: 66px; flex-basis: 66px; }
+        }
+        @media (max-width: 360px) {
+            .top-row { gap: 5px; }
+            .status-badge { padding: 6px 8px; font-size: 11px; }
+            .refresh-btn { padding: 7px 8px; font-size: 11px; }
+            .stat-label { font-size: 11px; }
+            .ctrl-btn { font-size: 14px; gap: 5px; }
+            .ctrl-btn.icon-only { min-width: 58px; width: 58px; flex-basis: 58px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .zen-btn-glow, .zen-btn-ring, .mantra-pop { animation: none !important; }
+        }
+
     </style>
 </head>
 <body>
 
     <canvas id="particles-canvas"></canvas>
     <div id="toast" class="toast">Сохранено!</div>
+
+    <svg class="backdrop-ornament" viewBox="0 0 400 900" preserveAspectRatio="none" aria-hidden="true">
+      <g fill="none" stroke="#c9a653" stroke-width="1.35" opacity=".72">
+        <g transform="translate(200 490)">
+          <circle r="176" opacity=".32"/><circle r="162" opacity=".35"/><circle r="148" opacity=".28"/>
+          <circle r="126" stroke-dasharray="2 7" opacity=".45"/>
+          <path d="M0-188 C18-160 18-145 0-126 C-18-145-18-160 0-188Z M0 188 C18 160 18 145 0 126 C-18 145-18 160 0 188Z M-188 0 C-160-18-145-18-126 0 C-145 18-160 18-188 0Z M188 0 C160-18 145-18 126 0 C145 18 160 18 188 0Z" opacity=".7"/>
+          <path d="M0-150 C45-118 54-75 0-42 C-54-75-45-118 0-150Z M0 150 C45 118 54 75 0 42 C-54 75-45 118 0 150Z M-150 0 C-118-45-75-54-42 0 C-75 54-118 45-150 0Z M150 0 C118-45 75-54 42 0 C75 54 118 45 150 0Z" opacity=".42"/>
+          <path d="M-105-105 Q-58-142 0-90 Q58-142 105-105 Q142-58 90 0 Q142 58 105 105 Q58 142 0 90 Q-58 142-105 105 Q-142 58-90 0 Q-142-58-105-105Z" opacity=".36"/>
+        </g>
+      </g>
+    </svg>
+    <svg class="screen-frame" viewBox="0 0 400 900" preserveAspectRatio="none" aria-hidden="true">
+      <g fill="none" stroke="#d7b35e" stroke-width="2">
+        <path d="M15 82V34Q15 15 34 15H151Q172 15 184 5L200 1 216 5Q228 15 249 15H366Q385 15 385 34V866Q385 885 366 885H249Q228 885 216 895L200 899 184 895Q172 885 151 885H34Q15 885 15 866Z"/>
+        <path d="M21 86V38Q21 21 38 21H150Q174 21 188 11L200 8 212 11Q226 21 250 21H362Q379 21 379 38V862Q379 879 362 879H250Q226 879 212 889L200 892 188 889Q174 879 150 879H38Q21 879 21 862Z" stroke-width="1" opacity=".62"/>
+        <path d="M16 88C16 62 30 55 46 55S69 40 69 29C69 18 82 16 91 27C101 39 111 37 121 25C130 15 145 18 147 32M384 88C384 62 370 55 354 55S331 40 331 29C331 18 318 16 309 27C299 39 289 37 279 25C270 15 255 18 253 32"/>
+        <path d="M16 812C16 838 30 845 46 845S69 860 69 871C69 882 82 884 91 873C101 861 111 863 121 875C130 885 145 882 147 868M384 812C384 838 370 845 354 845S331 860 331 871C331 882 318 884 309 873C299 861 289 863 279 875C270 885 255 882 253 868"/>
+        <path d="M178 15Q200 37 222 15M178 885Q200 863 222 885"/>
+        <path d="M200 2l8 9-8 9-8-9zM200 880l8 9-8 9-8-9z" fill="#d7b35e" stroke="none"/>
+      </g>
+      <g fill="none" stroke="#d7b35e" stroke-width="1.5" opacity=".9">
+        <path d="M18 110C42 94 50 75 42 60C34 46 20 54 24 66C29 80 52 77 58 58C63 43 78 40 88 52C98 64 88 79 76 75C65 71 70 57 81 59"/>
+        <path d="M382 110C358 94 350 75 358 60C366 46 380 54 376 66C371 80 348 77 342 58C337 43 322 40 312 52C302 64 312 79 324 75C335 71 330 57 319 59"/>
+        <path d="M18 790C42 806 50 825 42 840C34 854 20 846 24 834C29 820 52 823 58 842C63 857 78 860 88 848C98 836 88 821 76 825C65 829 70 843 81 841"/>
+        <path d="M382 790C358 806 350 825 358 840C366 854 380 846 376 834C371 820 348 823 342 842C337 857 322 860 312 848C302 836 312 821 324 825C335 829 330 843 319 841"/>
+      </g>
+    </svg>
 
     <!-- Верхняя панель -->
     <header class="header">
@@ -970,6 +1283,7 @@
         <div class="subtitle">ФИЛОСОФИЯ ГИГИЕНЫ МОЗГА</div>
 
         <div class="stats-bar">
+            <svg class="ornament-corners" viewBox="0 0 600 150" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="#e0bf70" stroke-width="2"><path d="M7 55V18Q7 7 19 7H55Q76 7 83 23Q89 36 73 40Q61 42 61 30Q61 20 72 20M7 55Q23 48 29 34Q35 20 49 24Q61 28 54 40Q48 50 37 43M593 55V18Q593 7 581 7H545Q524 7 517 23Q511 36 527 40Q539 42 539 30Q539 20 528 20M593 55Q577 48 571 34Q565 20 551 24Q539 28 546 40Q552 50 563 43M7 95V132Q7 143 19 143H55Q76 143 83 127Q89 114 73 110Q61 108 61 120Q61 130 72 130M7 95Q23 102 29 116Q35 130 49 126Q61 122 54 110Q48 100 37 107M593 95V132Q593 143 581 143H545Q524 143 517 127Q511 114 527 110Q539 108 539 120Q539 130 528 130M593 95Q577 102 571 116Q565 130 551 126Q539 122 546 110Q552 100 563 107"/></g><g fill="#d7b35e"><circle cx="8" cy="8" r="3"/><circle cx="592" cy="8" r="3"/><circle cx="8" cy="142" r="3"/><circle cx="592" cy="142" r="3"/></g></svg>
             <div class="stat-item">
                 <span class="stat-label">Всего нажатий</span>
                 <span id="zen-counter" class="stat-value">0</span>
@@ -996,6 +1310,7 @@
         </svg>
 
         <div class="mantra-box">
+            <svg class="ornament-corners" viewBox="0 0 600 150" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="#e0bf70" stroke-width="2"><path d="M7 55V18Q7 7 19 7H55Q76 7 83 23Q89 36 73 40Q61 42 61 30Q61 20 72 20M7 55Q23 48 29 34Q35 20 49 24Q61 28 54 40Q48 50 37 43M593 55V18Q593 7 581 7H545Q524 7 517 23Q511 36 527 40Q539 42 539 30Q539 20 528 20M593 55Q577 48 571 34Q565 20 551 24Q539 28 546 40Q552 50 563 43M7 95V132Q7 143 19 143H55Q76 143 83 127Q89 114 73 110Q61 108 61 120Q61 130 72 130M7 95Q23 102 29 116Q35 130 49 126Q61 122 54 110Q48 100 37 107M593 95V132Q593 143 581 143H545Q524 143 517 127Q511 114 527 110Q539 108 539 120Q539 130 528 130M593 95Q577 102 571 116Q565 130 551 126Q539 122 546 110Q552 100 563 107"/></g><g fill="#d7b35e"><circle cx="8" cy="8" r="3"/><circle cx="592" cy="8" r="3"/><circle cx="8" cy="142" r="3"/><circle cx="592" cy="142" r="3"/></g></svg>
             <p id="mantra-text" class="mantra-text">Нажми кнопку, чтобы отпустить всю эту суету.</p>
         </div>
     </main>
