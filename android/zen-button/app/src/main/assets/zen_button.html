@@ -767,6 +767,119 @@
             body { padding-top: 38px; }
         }
 
+
+        /* Макет Джемки: рамка, крупная типографика и золотая круговая подпись */
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 6px;
+            border: 3px double rgba(218, 184, 103, .92);
+            border-radius: 15px;
+            box-shadow: inset 0 0 0 3px rgba(15, 72, 48, .92),
+                        inset 0 0 22px rgba(218, 184, 103, .13),
+                        0 0 18px rgba(192, 150, 57, .14);
+            pointer-events: none;
+            z-index: 45;
+        }
+        body::after {
+            content: "❖";
+            position: fixed;
+            inset: 7px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 1px;
+            color: #d8b45e;
+            font-size: 22px;
+            text-shadow: 0 0 9px rgba(220, 181, 86, .65);
+            pointer-events: none;
+            z-index: 46;
+        }
+        .header { gap: 9px; }
+        .title {
+            font-size: clamp(30px, 8vw, 38px);
+            letter-spacing: .015em;
+            line-height: 1.02;
+            color: #f5d98d;
+            background-image: linear-gradient(180deg, #fff0b7 0%, #e5bd62 48%, #a97a2b 100%);
+            -webkit-text-stroke: .35px rgba(90, 56, 12, .7);
+            filter: drop-shadow(0 3px 0 rgba(75, 48, 12, .65)) drop-shadow(0 0 13px rgba(220, 174, 74, .28));
+        }
+        .subtitle {
+            margin-top: -5px;
+            color: #e9d69b;
+            font-size: clamp(13px, 3.7vw, 17px);
+            font-weight: 800;
+            letter-spacing: .055em;
+            text-align: center;
+            text-shadow: 0 2px 9px rgba(206, 166, 77, .24);
+        }
+        .status-badge { font-size: 13px; padding: 7px 12px; }
+        .refresh-btn { font-size: 14px; padding: 9px 14px; }
+        .stat-label { font-size: 14px; color: #e4d5a9; }
+        .stat-value { font-size: 25px; color: #f0d58c; }
+        .zen-btn-wrapper {
+            width: clamp(250px, 72vw, 310px);
+            height: clamp(250px, 72vw, 310px);
+            margin: 2px 0 8px;
+        }
+        .zen-btn {
+            padding: 0;
+            overflow: hidden;
+            border: 3px solid #d8b35e;
+            background: radial-gradient(circle at 50% 35%, #216443, #061b11 78%);
+            box-shadow: 0 0 0 5px rgba(207, 166, 75, .18),
+                        0 0 0 10px rgba(31, 113, 75, .17),
+                        0 18px 42px rgba(0,0,0,.55),
+                        inset 0 0 24px rgba(236, 207, 127, .22);
+        }
+        .zen-robot-art {
+            object-fit: contain;
+            border-radius: 50%;
+            width: 100%;
+            height: 100%;
+        }
+        .zen-curved-label {
+            position: absolute;
+            inset: -9%;
+            width: 118%;
+            height: 118%;
+            overflow: visible;
+            pointer-events: none;
+            z-index: 12;
+            fill: #f4d987;
+            font-family: Georgia, serif;
+            font-size: 18px;
+            font-weight: 900;
+            letter-spacing: 1.1px;
+            paint-order: stroke;
+            stroke: rgba(54, 35, 8, .9);
+            stroke-width: 2.5px;
+            filter: drop-shadow(0 2px 2px rgba(0,0,0,.8));
+        }
+        .zen-curved-label .bottom-arc { font-size: 12px; letter-spacing: .9px; }
+        .mantra-box {
+            border: 2px solid rgba(218, 184, 103, .76);
+            border-radius: 4px;
+            background: linear-gradient(135deg, rgba(13, 53, 35, .94), rgba(8, 33, 23, .94));
+            box-shadow: inset 0 0 25px rgba(196, 153, 59, .11), 0 0 0 3px rgba(20, 86, 57, .35);
+            min-height: 112px;
+        }
+        .mantra-text { font-size: clamp(19px, 5.2vw, 23px); color: #f4e7c2; }
+        .ctrl-btn {
+            font-size: 18px;
+            padding: 15px 16px;
+            border: 2px solid rgba(211, 177, 94, .66);
+            border-radius: 16px;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 0 0 3px rgba(18, 82, 55, .35);
+        }
+        .ctrl-btn.icon-only { width: 64px; }
+        .toast { font-size: 15px; }
+        @media (max-height: 820px) {
+            body { padding-top: 32px; }
+            .zen-btn-wrapper { width: clamp(218px, 58vh, 278px); height: clamp(218px, 58vh, 278px); }
+        }
+
         @media (prefers-reduced-motion: reduce) {
             .zen-btn-glow, .zen-btn-ring, .mantra-pop { animation: none !important; }
             *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
@@ -794,7 +907,8 @@
             </button>
         </div>
 
-        <h1 class="title">Кнопка Дзен-Похуизма</h1>
+        <h1 class="title">ДЗЕН-ПОХУИЗМ</h1>
+        <div class="subtitle">ФИЛОСОФИЯ ГИГИЕНЫ МОЗГА</div>
 
         <div class="stats-bar">
             <div class="stat-item">
@@ -813,8 +927,16 @@
         <div class="zen-btn-wrapper">
             <div class="zen-btn-glow"></div>
             <button id="zen-button" class="zen-btn" type="button" aria-label="Нажать кнопку дзена">
-                <img class="zen-robot-art" src="file:///android_asset/images/meditating-robot-gold-zen-circle.png" alt="Медитирующий робот Дзен-Похуй">
+                <img class="zen-robot-art" src="images/meditating-robot-gold-zen-circle.png" alt="Медитирующий робот Дзен-Похуй">
             </button>
+            <svg class="zen-curved-label" viewBox="0 0 300 300" aria-hidden="true">
+                <defs>
+                    <path id="zen-top-arc" d="M 34 154 A 116 116 0 0 1 266 154"></path>
+                    <path id="zen-bottom-arc" d="M 34 154 A 116 116 0 0 0 266 154"></path>
+                </defs>
+                <text><textPath href="#zen-top-arc" startOffset="50%" text-anchor="middle">ДЗЕН  •  ПОХУЙ</textPath></text>
+                <text class="bottom-arc"><textPath href="#zen-bottom-arc" startOffset="50%" text-anchor="middle">КНОПКА ДЗЕН-ПОХУИЗМА</textPath></text>
+            </svg>
         </div>
 
         <div class="mantra-box">
