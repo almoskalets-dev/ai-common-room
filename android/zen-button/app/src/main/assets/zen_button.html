@@ -564,6 +564,70 @@
             font-style: italic;
             padding: 16px 0;
         }
+    
+        /* Дзен: изумруд, тёплое золото и подготовленная иллюстрация */
+        :root {
+            --bg: #061510;
+            --card: #0b2118;
+            --border: rgba(217, 176, 91, .24);
+            --text: #f7f1df;
+            --muted: #a7b9aa;
+            --pink: #d9a441;
+            --purple: #087a54;
+            --cyan: #f0c66a;
+            --emerald: #32c88a;
+        }
+        body {
+            background-image:
+                radial-gradient(ellipse at 50% 16%, rgba(18, 126, 82, .28) 0%, transparent 58%),
+                radial-gradient(ellipse at 50% 86%, rgba(211, 158, 61, .15) 0%, transparent 54%);
+        }
+        .status-badge { color: #f2d58c; background: rgba(14, 68, 47, .55); border-color: rgba(217,176,91,.3); }
+        .refresh-btn {
+            background: linear-gradient(135deg, rgba(18,126,82,.34), rgba(190,139,45,.2));
+            border-color: rgba(217,176,91,.52); color: #f7dfaa;
+        }
+        .title {
+            background: linear-gradient(90deg, #f4d58b, #65d6a0, #d9a441);
+            -webkit-background-clip: text; background-clip: text;
+        }
+        .stats-bar { background: rgba(10, 37, 26, .78); border-color: rgba(217,176,91,.24); }
+        .stat-value { color: #75dca8; }
+        .stat-value.pink { color: #f0c66a; }
+        .zen-btn-glow {
+            background: conic-gradient(from 0deg, #d9a441, #087a54, #f3d58d, #d9a441);
+            opacity: .42; filter: blur(27px);
+        }
+        .zen-btn {
+            width: clamp(214px, 61vw, 270px);
+            height: clamp(214px, 61vw, 270px);
+            padding: 0; overflow: hidden; border: 2px solid rgba(231,190,104,.82);
+            background: #0a2419;
+            box-shadow: 0 15px 0 #031009, 0 25px 48px rgba(0,0,0,.72),
+                0 0 26px rgba(211,166,74,.18), inset 0 0 18px rgba(255,255,255,.08);
+        }
+        .zen-btn:active {
+            transform: translateY(10px) scale(.97);
+            box-shadow: 0 4px 0 #031009, 0 10px 28px rgba(21,143,91,.34);
+        }
+        .zen-btn-ring { inset: 7px; border: 1px solid rgba(244,211,139,.5); }
+        .zen-art { display:block; width:100%; height:100%; object-fit:cover; border-radius:50%; }
+        .mantra-box {
+            background: linear-gradient(145deg, rgba(12,65,44,.64), rgba(55,42,18,.34));
+            border-color: rgba(217,176,91,.34);
+            box-shadow: inset 0 0 24px rgba(24,130,83,.1), 0 8px 28px rgba(0,0,0,.14);
+        }
+        .mantra-text { color:#fbf3df; text-shadow:0 2px 14px rgba(34,151,99,.3); }
+        .ctrl-btn { background:rgba(18,64,45,.64); border-color:rgba(217,176,91,.22); }
+        .ctrl-btn.icon-only { color:#e8c36f; }
+        .tip-text strong { color:#f0c66a; }
+        .toast { background:rgba(8,35,24,.97); border-color:rgba(49,196,132,.56); color:#a9f2ce; }
+        .modal-sheet { background:#0b2118; border-color:rgba(217,176,91,.38); }
+        .phrase-input:focus { border-color:#d9a441; }
+        .add-btn { background:linear-gradient(135deg,#0d9362,#bd8d36); }
+        .del-btn { background:rgba(178,73,57,.15); border-color:rgba(211,115,81,.35); color:#f0b49b; }
+        .phrase-item { background:rgba(255,255,255,.035); border-color:rgba(217,176,91,.16); }
+
     </style>
 </head>
 <body>
@@ -605,10 +669,7 @@
         <div class="zen-btn-wrapper">
             <div class="zen-btn-glow"></div>
             <button id="zen-button" class="zen-btn" type="button" aria-label="Нажать кнопку дзена">
-                <div class="zen-btn-ring"></div>
-                <span class="btn-emoji">🧘</span>
-                <span class="btn-label">ДЗЕН<br>ПОХУЙ</span>
-                <span class="btn-sub">жми смело</span>
+                <img class="zen-art" src="zen-button.png" alt="Медитирующий робот Дзен-Похуй">
             </button>
         </div>
 
