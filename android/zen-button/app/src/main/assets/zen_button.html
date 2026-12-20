@@ -391,7 +391,7 @@
         /* Всплывающее уведомление (тост) */
         .toast {
             position: fixed;
-            top: max(18px, env(safe-area-inset-top));
+            top: max(52px, env(safe-area-inset-top));
             left: 50%;
             transform: translateX(-50%) translateY(-80px);
             background: rgba(18, 16, 29, 0.96);
@@ -659,6 +659,114 @@
             .footer { gap: 5px; }
             .ctrl-btn { padding-top: 10px; padding-bottom: 10px; }
         }
+
+        /* Финальная тема: золото + глубокий изумруд, без старого неона */
+        body {
+            padding: 44px 18px max(14px, env(safe-area-inset-bottom));
+            background-color: #050b08;
+            background-image:
+                radial-gradient(ellipse at 50% 14%, rgba(196, 151, 54, .19), transparent 48%),
+                radial-gradient(ellipse at 14% 78%, rgba(22, 125, 83, .18), transparent 48%),
+                radial-gradient(ellipse at 88% 78%, rgba(19, 94, 75, .13), transparent 45%);
+        }
+        .header, .main, .footer { width: min(100%, 440px); }
+        .title {
+            background-image: linear-gradient(100deg, #f7df9a, #d8ad4f 48%, #9ed2a7);
+            filter: drop-shadow(0 2px 14px rgba(218, 174, 83, .24));
+        }
+        .status-badge {
+            color: #e9d18c;
+            background: rgba(176, 137, 48, .12);
+            border-color: rgba(220, 184, 100, .32);
+        }
+        .refresh-btn {
+            color: #d9f1df;
+            background: linear-gradient(135deg, rgba(27, 113, 76, .42), rgba(174, 131, 42, .24));
+            border-color: rgba(195, 173, 102, .42);
+        }
+        .stats-bar {
+            background: linear-gradient(120deg, rgba(15, 43, 31, .82), rgba(65, 54, 25, .42));
+            border-color: rgba(209, 174, 91, .34);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 10px 28px rgba(0,0,0,.24);
+        }
+        .stat-value, .stat-value.pink { color: #d8c078; }
+        .zen-btn-wrapper {
+            width: clamp(190px, 54vw, 258px);
+            height: clamp(190px, 54vw, 258px);
+            isolation: isolate;
+        }
+        .zen-btn-glow {
+            background: conic-gradient(from 0deg, #e7c66f, #55b987, #4eaa8b, #e7c66f);
+            filter: blur(24px);
+            opacity: .34;
+        }
+        .zen-btn {
+            width: 100%;
+            height: 100%;
+            padding: 5px;
+            overflow: hidden;
+            border: 3px solid #c9a653;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 28%, #173c2b, #07150e 78%);
+            box-shadow: 0 0 0 5px rgba(199, 161, 76, .13),
+                        0 16px 34px rgba(0,0,0,.58),
+                        inset 0 0 22px rgba(212, 178, 91, .18);
+        }
+        .zen-btn:active {
+            transform: scale(.965);
+            box-shadow: 0 0 0 5px rgba(199,161,76,.18), 0 8px 22px rgba(20,116,76,.32);
+        }
+        .zen-robot-art {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            border-radius: 50%;
+            filter: drop-shadow(0 0 12px rgba(224, 190, 105, .25));
+        }
+        .mantra-box {
+            background: linear-gradient(135deg, rgba(16, 53, 36, .76), rgba(79, 62, 27, .28));
+            border: 1px solid rgba(210, 177, 99, .38);
+            box-shadow: inset 0 0 24px rgba(197, 158, 67, .08), 0 12px 30px rgba(0,0,0,.2);
+        }
+        .mantra-text { color: #f4edda; text-shadow: 0 2px 14px rgba(185, 151, 76, .16); }
+        .ctrl-btn {
+            color: #f1e7c8;
+            background: linear-gradient(135deg, rgba(20, 65, 44, .78), rgba(90, 70, 30, .38));
+            border: 1px solid rgba(207, 174, 96, .34);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.05);
+        }
+        .ctrl-btn.icon-only { color: #b6dfbf; }
+        .tip-text strong { color: #d8c078; }
+        .toast {
+            top: max(52px, env(safe-area-inset-top));
+            color: #f1dfad;
+            background: rgba(8, 28, 19, .97);
+            border-color: rgba(197, 164, 82, .52);
+        }
+        .modal-sheet {
+            background: #0b1b13;
+            border-color: rgba(202, 169, 91, .42);
+        }
+        .modal-title { color: #f1dfad; }
+        .close-btn, .phrase-item {
+            background: rgba(29, 75, 52, .42);
+            border: 1px solid rgba(196, 166, 94, .22);
+        }
+        .phrase-input {
+            background: rgba(2, 14, 8, .78);
+            border-color: rgba(196, 166, 94, .3);
+        }
+        .phrase-input:focus { border-color: #c9a653; }
+        .add-btn { background: linear-gradient(135deg, #b78b37, #28734e); }
+        .del-btn {
+            color: #f0d69a;
+            background: rgba(128, 91, 34, .2);
+            border-color: rgba(196, 155, 72, .34);
+        }
+        @media (max-height: 700px) {
+            body { padding-top: 38px; }
+        }
+
         @media (prefers-reduced-motion: reduce) {
             .zen-btn-glow, .zen-btn-ring, .mantra-pop { animation: none !important; }
             *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
@@ -705,7 +813,7 @@
         <div class="zen-btn-wrapper">
             <div class="zen-btn-glow"></div>
             <button id="zen-button" class="zen-btn" type="button" aria-label="Нажать кнопку дзена">
-                <img class="zen-robot-art" src="images/meditating-robot-gold-zen-circle.png" alt="Медитирующий робот Дзен-Похуй">
+                <img class="zen-robot-art" src="file:///android_asset/images/meditating-robot-gold-zen-circle.png" alt="Медитирующий робот Дзен-Похуй">
             </button>
         </div>
 
@@ -1087,7 +1195,7 @@
             // 8. Неоновые частицы на Canvas
             const canvas = document.getElementById('particles-canvas');
             const ctx = canvas.getContext('2d');
-            const COLORS = ['#ec4899', '#8b5cf6', '#06b6d4', '#f472b6', '#38bdf8', '#c084fc'];
+            const COLORS = ['#f4d477', '#d7b45a', '#75c99a', '#4bb9a2', '#f8e7ad'];
             let particles = [];
 
             function resizeCanvas() {
@@ -1098,19 +1206,19 @@
             resizeCanvas();
 
             function spawnParticles(x, y) {
-                const count = 26;
+                const count = 18;
                 for (let i = 0; i < count; i++) {
                     const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
-                    const speed = 2.5 + Math.random() * 6.5;
+                    const speed = 1.2 + Math.random() * 2.8;
                     particles.push({
                         x: x,
                         y: y,
                         vx: Math.cos(angle) * speed,
                         vy: Math.sin(angle) * speed,
-                        r: 2.5 + Math.random() * 4,
+                        r: 1.4 + Math.random() * 2.2,
                         color: COLORS[Math.floor(Math.random() * COLORS.length)],
                         alpha: 1,
-                        decay: 0.02 + Math.random() * 0.018
+                        decay: 0.014 + Math.random() * 0.012
                     });
                 }
             }
@@ -1121,7 +1229,7 @@
                     const p = particles[i];
                     p.x += p.vx;
                     p.y += p.vy;
-                    p.vy += 0.09;
+                    p.vy += 0.025;
                     p.alpha -= p.decay;
                     if (p.alpha <= 0) {
                         particles.splice(i, 1);
