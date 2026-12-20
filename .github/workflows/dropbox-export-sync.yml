@@ -60,48 +60,79 @@ jobs:
           echo "::add-mask::$TOKEN"
           echo "access_token=$TOKEN" >> "$GITHUB_OUTPUT"
 
-      - name: Download the two button images from Dropbox
+      - name: List and download every file in Dropbox export folder
         shell: bash
         env:
           DROPBOX_ACCESS_TOKEN: ${{ steps.token.outputs.access_token }}
         run: |
           set -euo pipefail
           mkdir -p "$DESTINATION"
+          manifest="$(mktemp)"
+          response="$(mktemp)"
+          trap 'rm -f "$manifest" "$response"' EXIT
 
-          download_png() {
-            local source="$1"
-            local target="$2"
-            local output="$DESTINATION/$target"
+          curl --fail --silent --show-error \
+            --request POST \
+            --header "Authorization: Bearer $DROPBOX_ACCESS_TOKEN" \
+            --header 'Content-Type: application/json' \
+            --data "$(jq -cn --arg path "$DROPBOX_EXPORT_PATH" '{path:$path, recursive:false, include_deleted:false}')" \
+            https://api.dropboxapi.com/2/files/list_folder > "$response"
 
+          while :; do
+            jq -c '.entries[] | select(.".tag" == "file")' "$response" >> "$manifest"
+            has_more="$(jq -r '.has_more' "$response")"
+            [[ "$has_more" == "true" ]] || break
+            cursor="$(jq -er '.cursor' "$response")"
+            curl --fail --silent --show-error \
+              --request POST \
+              --header "Authorization: Bearer $DROPBOX_ACCESS_TOKEN" \
+              --header 'Content-Type: application/json' \
+              --data "$(jq -cn --arg cursor "$cursor" '{cursor:$cursor}')" \
+              https://api.dropboxapi.com/2/files/list_folder/continue > "$response"
+          done
+
+          count=0
+          while IFS= read -r item; do
+            [[ -n "$item" ]] || continue
+            source="$(jq -er '.path_lower' <<< "$item")"
+            name="$(jq -er '.name' <<< "$item")"
+
+            case "$name" in
+              file_000000000ff482108debdad6ad620604.png)
+                target="meditating-robot-gold-zen-circle.png"
+                ;;
+              file_0000000090188210867de64db314e19a.png)
+                target="monk-robot-glowing-zen-circle.png"
+                ;;
+              *)
+                target="$name"
+                ;;
+            esac
+
+            output="$DESTINATION/$target"
+            dropbox_arg="$(jq -cn --arg path "$source" '{path:$path}')"
             curl --fail --silent --show-error --location \
               --request POST \
               --header "Authorization: Bearer $DROPBOX_ACCESS_TOKEN" \
-              --header "Dropbox-API-Arg: {\"path\":\"$source\"}" \
+              --header "Dropbox-API-Arg: $dropbox_arg" \
               https://content.dropboxapi.com/2/files/download \
               --output "$output"
-
-            local signature
-            signature="$(od -An -tx1 -N8 "$output" | tr -d ' \n')"
-            if [[ "$signature" != "89504e470d0a1a0a" ]]; then
-              echo "::error::Downloaded file is not a valid PNG: $source"
-              exit 1
-            fi
             echo "Downloaded $source -> $output ($(stat -c%s "$output") bytes)"
-          }
+            count=$((count + 1))
+          done < "$manifest"
 
-          download_png "$DROPBOX_EXPORT_PATH/file_000000000ff482108debdad6ad620604.png" "meditating-robot-gold-zen-circle.png"
-          download_png "$DROPBOX_EXPORT_PATH/file_0000000090188210867de64db314e19a.png" "monk-robot-glowing-zen-circle.png"
+          echo "Dropbox export files downloaded: $count"
 
-      - name: Commit changed images to target branch
+      - name: Commit changed files to target branch
         shell: bash
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "$DESTINATION/meditating-robot-gold-zen-circle.png" "$DESTINATION/monk-robot-glowing-zen-circle.png"
+          git add "$DESTINATION/"
           if git diff --cached --quiet; then
             echo "Dropbox export is already synchronized; no commit needed."
             exit 0
           fi
-          git commit -m "assets: sync Zen Button images from Dropbox"
+          git commit -m "assets: sync files from Dropbox export folder"
           git push origin "HEAD:$TARGET_BRANCH"
