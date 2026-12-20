@@ -782,18 +782,16 @@
             z-index: 45;
         }
         body::after {
-            content: "❖";
+            content: "";
             position: fixed;
-            inset: 7px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 0 1px;
-            color: #d8b45e;
-            font-size: 22px;
-            text-shadow: 0 0 9px rgba(220, 181, 86, .65);
+            inset: 10px;
             pointer-events: none;
             z-index: 46;
+            background:
+                radial-gradient(circle at 0 0, #e5c56e 0 3px, transparent 4px),
+                radial-gradient(circle at 100% 0, #e5c56e 0 3px, transparent 4px),
+                radial-gradient(circle at 0 100%, #e5c56e 0 3px, transparent 4px),
+                radial-gradient(circle at 100% 100%, #e5c56e 0 3px, transparent 4px);
         }
         .header { gap: 9px; }
         .title {
