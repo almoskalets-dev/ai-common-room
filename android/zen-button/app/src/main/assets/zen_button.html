@@ -564,6 +564,106 @@
             font-style: italic;
             padding: 16px 0;
         }
+    
+
+        /* Визуальная полировка: золотой дзен-робот и спокойная премиальная палитра */
+        body {
+            background-color: #050907;
+            background-image:
+                radial-gradient(ellipse at 50% 12%, rgba(170, 128, 28, 0.20) 0%, transparent 48%),
+                radial-gradient(ellipse at 8% 72%, rgba(20, 142, 105, 0.13) 0%, transparent 42%),
+                radial-gradient(ellipse at 92% 76%, rgba(9, 156, 177, 0.12) 0%, transparent 42%);
+        }
+        .title {
+            background-image: linear-gradient(100deg, #f8df8b 0%, #f4b942 38%, #b8e6b2 72%, #7de4df 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            filter: drop-shadow(0 2px 16px rgba(217, 166, 57, 0.18));
+        }
+        .status-badge {
+            color: #f4d98b;
+            background: rgba(205, 160, 57, 0.09);
+            border-color: rgba(226, 184, 82, 0.24);
+        }
+        .refresh-btn {
+            color: #d8f5df;
+            background: linear-gradient(135deg, rgba(31, 132, 93, 0.24), rgba(194, 145, 39, 0.18));
+            border-color: rgba(174, 190, 103, 0.38);
+        }
+        .stats-bar {
+            background: linear-gradient(120deg, rgba(255,255,255,0.055), rgba(192,153,62,0.055));
+            border-color: rgba(218, 183, 99, 0.20);
+            box-shadow: 0 10px 34px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.045);
+        }
+        .stat-value { color: #b8e6b2; }
+        .stat-value.pink { color: #f2d17c; }
+        .main { gap: clamp(16px, 3vh, 26px); }
+        .zen-btn-wrapper {
+            width: clamp(174px, 48vw, 258px);
+            height: clamp(174px, 48vw, 258px);
+            isolation: isolate;
+        }
+        .zen-btn-glow {
+            width: 112%;
+            height: 112%;
+            background: conic-gradient(from 0deg, #f7d46e, #66c99a, #48c9d4, #f7d46e);
+            filter: blur(27px);
+            opacity: 0.43;
+        }
+        .zen-btn {
+            width: 100%;
+            height: 100%;
+            padding: 0;
+            overflow: visible;
+            background: transparent;
+            border: 0;
+            box-shadow: 0 18px 38px rgba(0,0,0,0.48);
+            border-radius: 50%;
+        }
+        .zen-btn:active {
+            transform: scale(0.965);
+            box-shadow: 0 10px 28px rgba(207, 163, 58, 0.30);
+        }
+        .zen-robot-art {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 50%;
+            filter: drop-shadow(0 0 16px rgba(226, 181, 66, 0.28));
+            transition: filter 180ms ease, transform 180ms ease;
+        }
+        .zen-btn:active .zen-robot-art {
+            filter: drop-shadow(0 0 24px rgba(226, 181, 66, 0.55));
+            transform: scale(0.985);
+        }
+        .mantra-box {
+            background: linear-gradient(135deg, rgba(255,255,255,0.055), rgba(31,112,82,0.08));
+            border-color: rgba(204, 171, 89, 0.27);
+            box-shadow: inset 0 0 28px rgba(177, 145, 55, 0.055), 0 12px 30px rgba(0,0,0,0.16);
+        }
+        .mantra-text { text-shadow: 0 2px 16px rgba(190, 154, 67, 0.20); }
+        .ctrl-btn {
+            background: linear-gradient(135deg, rgba(255,255,255,0.075), rgba(177,145,65,0.075));
+            border-color: rgba(211, 180, 103, 0.22);
+        }
+        .ctrl-btn.icon-only { color: #b8e6b2; }
+        .ctrl-btn:active { background: rgba(189, 151, 60, 0.16); }
+        .modal-sheet { border-color: rgba(202, 165, 76, 0.32); }
+        .add-btn { background: linear-gradient(135deg, #b68a2c, #478d68); }
+        @media (max-height: 700px) {
+            .header { gap: 7px; }
+            .main { gap: 12px; }
+            .zen-btn-wrapper { width: clamp(150px, 39vh, 210px); height: clamp(150px, 39vh, 210px); }
+            .mantra-box { min-height: 76px; padding: 12px 15px; }
+            .footer { gap: 5px; }
+            .ctrl-btn { padding-top: 10px; padding-bottom: 10px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .zen-btn-glow, .zen-btn-ring, .mantra-pop { animation: none !important; }
+            *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
+        }
+
     </style>
 </head>
 <body>
@@ -605,10 +705,7 @@
         <div class="zen-btn-wrapper">
             <div class="zen-btn-glow"></div>
             <button id="zen-button" class="zen-btn" type="button" aria-label="Нажать кнопку дзена">
-                <div class="zen-btn-ring"></div>
-                <span class="btn-emoji">🧘</span>
-                <span class="btn-label">ДЗЕН<br>ПОХУЙ</span>
-                <span class="btn-sub">жми смело</span>
+                <img class="zen-robot-art" src="images/meditating-robot-gold-zen-circle.png" alt="Медитирующий робот Дзен-Похуй">
             </button>
         </div>
 
