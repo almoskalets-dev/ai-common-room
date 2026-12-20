@@ -2,7 +2,7 @@ name: Build Zen Button APK
 
 on:
   push:
-    branches: [main, "feature/zen-button-android-apk", "feature/zen-button-polish-online"]
+    branches: [main, "feature/zen-button-android-apk", "feature/zen-button-polish-online", "design/jemka-emerald-gold-screen"]
     paths:
       - "android/zen-button/**"
       - ".github/workflows/zen-button-apk.yml"
