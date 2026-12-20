@@ -6,7 +6,7 @@
     <title>Кнопка Дзен-Похуизма</title>
 
     <!-- PWA мета-теги для запуска на весь экран с рабочего стола -->
-    <meta name="theme-color" content="#07070c">
+    <meta name="theme-color" content="#061510">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -611,7 +611,18 @@
             box-shadow: 0 4px 0 #031009, 0 10px 28px rgba(21,143,91,.34);
         }
         .zen-btn-ring { inset: 7px; border: 1px solid rgba(244,211,139,.5); }
-        .zen-art { display:block; width:100%; height:100%; object-fit:cover; border-radius:50%; }
+        .zen-art {
+            display:block; width:100%; height:100%; object-fit:contain;
+            padding:7%; border-radius:50%;
+            filter: drop-shadow(0 5px 12px rgba(0,0,0,.42));
+        }
+        .zen-btn { isolation:isolate; }
+        .zen-btn::before {
+            content:""; position:absolute; inset:0; border-radius:50%;
+            background:radial-gradient(circle at 50% 28%, rgba(255,255,255,.13), transparent 58%);
+            pointer-events:none; z-index:1;
+        }
+        .zen-art { position:relative; z-index:2; }
         .mantra-box {
             background: linear-gradient(145deg, rgba(12,65,44,.64), rgba(55,42,18,.34));
             border-color: rgba(217,176,91,.34);
@@ -669,7 +680,7 @@
         <div class="zen-btn-wrapper">
             <div class="zen-btn-glow"></div>
             <button id="zen-button" class="zen-btn" type="button" aria-label="Нажать кнопку дзена">
-                <img class="zen-art" src="zen-button.png" alt="Медитирующий робот Дзен-Похуй">
+                <img class="zen-art" src="https://raw.githubusercontent.com/almoskalets-dev/ai-common-room/main/GitHub_export/file_000000000ff482108debdad6ad620604.png" alt="Серебристый медитирующий робот «Дзен / Похуй»" decoding="async" fetchpriority="high">
             </button>
         </div>
 
@@ -1051,7 +1062,7 @@
             // 8. Неоновые частицы на Canvas
             const canvas = document.getElementById('particles-canvas');
             const ctx = canvas.getContext('2d');
-            const COLORS = ['#ec4899', '#8b5cf6', '#06b6d4', '#f472b6', '#38bdf8', '#c084fc'];
+            const COLORS = ['#e7bd68', '#35c58a', '#f4dda0', '#16845c', '#d6a64c', '#a8e7c7'];
             let particles = [];
 
             function resizeCanvas() {
