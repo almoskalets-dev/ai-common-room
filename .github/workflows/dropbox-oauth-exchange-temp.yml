@@ -1,0 +1,54 @@
+name: Dropbox OAuth exchange (temporary)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  exchange:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Exchange authorization code
+        env:
+          DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
+          DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
+          DROPBOX_AUTH_CODE: ${{ secrets.DROPBOX_AUTH_CODE }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$DROPBOX_APP_KEY" || -z "$DROPBOX_APP_SECRET" || -z "$DROPBOX_AUTH_CODE" ]]; then
+            echo "Missing one or more repository secrets: DROPBOX_APP_KEY, DROPBOX_APP_SECRET, DROPBOX_AUTH_CODE"
+            exit 1
+          fi
+
+          response_file="$(mktemp)"
+          chmod 600 "$response_file"
+          trap 'rm -f "$response_file"' EXIT
+
+          curl --silent --show-error --fail-with-body \
+            --request POST \
+            --user "${DROPBOX_APP_KEY}:${DROPBOX_APP_SECRET}" \
+            --data-urlencode "code=${DROPBOX_AUTH_CODE}" \
+            --data-urlencode "grant_type=authorization_code" \
+            https://api.dropbox.com/oauth2/token \
+            --output "$response_file"
+
+          refresh_token="$(jq -er '.refresh_token' "$response_file")"
+          if [[ -z "$refresh_token" ]]; then
+            echo "Dropbox did not return a refresh token."
+            exit 1
+          fi
+
+          mkdir -p result
+          printf '%s' "$refresh_token" > result/DROPBOX_REFRESH_TOKEN.txt
+          chmod 600 result/DROPBOX_REFRESH_TOKEN.txt
+          echo "Token exchange succeeded. The refresh token is stored only in the short-lived workflow artifact."
+      - name: Upload refresh token artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dropbox-refresh-token
+          path: result/DROPBOX_REFRESH_TOKEN.txt
+          if-no-files-found: error
+          retention-days: 1
