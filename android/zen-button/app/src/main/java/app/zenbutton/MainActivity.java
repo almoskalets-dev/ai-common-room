@@ -5,15 +5,15 @@ import android.os.Bundle;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
+import androidx.webkit.WebViewAssetLoader;
 
 public class MainActivity extends Activity {
     private WebView webView;
+    private WebViewAssetLoader assetLoader;
 
     private void applyImmersiveMode() {
         getWindow().getDecorView().setSystemUiVisibility(
@@ -33,33 +33,28 @@ public class MainActivity extends Activity {
                              WindowManager.LayoutParams.FLAG_FULLSCREEN);
         applyImmersiveMode();
 
+        assetLoader = new WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+            .build();
+
         webView = new WebView(this);
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        webView.setBackgroundColor(0xFF07070C);
+        webView.setBackgroundColor(0xFF050B08);
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setMediaPlaybackRequiresUserGesture(true);
-        settings.setAllowFileAccess(true); // Нужен для локальных PNG из android_asset.
+        settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         webView.setWebChromeClient(new WebChromeClient());
+        webView.setWebViewClient(new WebViewClient() {
+            @Override public android.webkit.WebResourceResponse shouldInterceptRequest(
+                    WebView view, android.webkit.WebResourceRequest request) {
+                return assetLoader.shouldInterceptRequest(request.getUrl());
+            }
+        });
         setContentView(webView);
-
-        try (InputStream input = getAssets().open("zen_button.html");
-             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-            byte[] buffer = new byte[8192];
-            int count;
-            while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
-            String html = new String(output.toByteArray(), StandardCharsets.UTF_8);
-            // HTTPS base origin lets the bundled offline page make controlled HTTPS requests.
-            webView.loadDataWithBaseURL(
-                "https://almoskalets-dev.github.io/ai-common-room/",
-                html, "text/html", "UTF-8", null
-            );
-        } catch (Exception error) {
-            webView.loadData("<html><body style='background:#07070c;color:white'>Не удалось открыть приложение.</body></html>",
-                             "text/html", "UTF-8");
-        }
+        webView.loadUrl("https://appassets.androidplatform.net/assets/zen_button.html");
     }
 
     @Override public void onWindowFocusChanged(boolean hasFocus) {
