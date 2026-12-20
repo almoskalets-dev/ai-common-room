@@ -10,45 +10,88 @@ jobs:
   exchange:
     runs-on: ubuntu-latest
     steps:
-      - name: Exchange authorization code
+      - name: Exchange code and save refresh token as a repository secret
         env:
           DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
           DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
           DROPBOX_AUTH_CODE: ${{ secrets.DROPBOX_AUTH_CODE }}
+          GH_SECRETS_TOKEN: ${{ secrets.GH_SECRETS_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -z "$DROPBOX_APP_KEY" || -z "$DROPBOX_APP_SECRET" || -z "$DROPBOX_AUTH_CODE" ]]; then
-            echo "Missing one or more repository secrets: DROPBOX_APP_KEY, DROPBOX_APP_SECRET, DROPBOX_AUTH_CODE"
+          if [[ -z "$DROPBOX_APP_KEY" || -z "$DROPBOX_APP_SECRET" || -z "$DROPBOX_AUTH_CODE" || -z "$GH_SECRETS_TOKEN" ]]; then
+            echo "Missing repository secrets. Required: DROPBOX_APP_KEY, DROPBOX_APP_SECRET, DROPBOX_AUTH_CODE, GH_SECRETS_TOKEN"
             exit 1
           fi
 
-          response_file="$(mktemp)"
-          chmod 600 "$response_file"
-          trap 'rm -f "$response_file"' EXIT
+          npm install --no-save --no-package-lock libsodium-wrappers
 
-          curl --silent --show-error --fail-with-body \
-            --request POST \
-            --user "${DROPBOX_APP_KEY}:${DROPBOX_APP_SECRET}" \
-            --data-urlencode "code=${DROPBOX_AUTH_CODE}" \
-            --data-urlencode "grant_type=authorization_code" \
-            https://api.dropbox.com/oauth2/token \
-            --output "$response_file"
+          node <<'NODE'
+          const sodium = require('libsodium-wrappers');
 
-          refresh_token="$(jq -er '.refresh_token' "$response_file")"
-          if [[ -z "$refresh_token" ]]; then
-            echo "Dropbox did not return a refresh token."
-            exit 1
-          fi
+          (async () => {
+            await sodium.ready;
 
-          mkdir -p result
-          printf '%s' "$refresh_token" > result/DROPBOX_REFRESH_TOKEN.txt
-          chmod 600 result/DROPBOX_REFRESH_TOKEN.txt
-          echo "Token exchange succeeded. The refresh token is stored only in the short-lived workflow artifact."
-      - name: Upload refresh token artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: dropbox-refresh-token
-          path: result/DROPBOX_REFRESH_TOKEN.txt
-          if-no-files-found: error
-          retention-days: 1
+            const dropboxAuth = Buffer.from(
+              process.env.DROPBOX_APP_KEY + ':' + process.env.DROPBOX_APP_SECRET
+            ).toString('base64');
+
+            const tokenResponse = await fetch('https://api.dropbox.com/oauth2/token', {
+              method: 'POST',
+              headers: {
+                'Authorization': 'Basic ' + dropboxAuth,
+                'Content-Type': 'application/x-www-form-urlencoded'
+              },
+              body: new URLSearchParams({
+                code: process.env.DROPBOX_AUTH_CODE,
+                grant_type: 'authorization_code'
+              })
+            });
+
+            const tokenData = await tokenResponse.json();
+            if (!tokenResponse.ok || !tokenData.refresh_token) {
+              throw new Error('Dropbox token exchange failed (HTTP ' + tokenResponse.status + '). Check the authorization code and Dropbox app credentials.');
+            }
+
+            const headers = {
+              'Accept': 'application/vnd.github+json',
+              'Authorization': 'Bearer ' + process.env.GH_SECRETS_TOKEN,
+              'X-GitHub-Api-Version': '2022-11-28'
+            };
+
+            const keyResponse = await fetch(
+              'https://api.github.com/repos/almoskalets-dev/ai-common-room/actions/secrets/public-key',
+              { headers }
+            );
+            if (!keyResponse.ok) {
+              throw new Error('Could not read GitHub repository secret public key (HTTP ' + keyResponse.status + '). Check GH_SECRETS_TOKEN permissions.');
+            }
+
+            const publicKey = await keyResponse.json();
+            const encrypted = sodium.crypto_box_seal(
+              sodium.from_string(tokenData.refresh_token),
+              sodium.from_base64(publicKey.key, sodium.base64_variants.ORIGINAL)
+            );
+
+            const saveResponse = await fetch(
+              'https://api.github.com/repos/almoskalets-dev/ai-common-room/actions/secrets/DROPBOX_REFRESH_TOKEN',
+              {
+                method: 'PUT',
+                headers: { ...headers, 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  encrypted_value: sodium.to_base64(encrypted, sodium.base64_variants.ORIGINAL),
+                  key_id: publicKey.key_id
+                })
+              }
+            );
+
+            if (!saveResponse.ok) {
+              throw new Error('GitHub could not save DROPBOX_REFRESH_TOKEN (HTTP ' + saveResponse.status + '). Check GH_SECRETS_TOKEN permissions.');
+            }
+
+            console.log('Success: DROPBOX_REFRESH_TOKEN is now saved in GitHub repository secrets. The token was not printed or uploaded as an artifact.');
+          })().catch(error => {
+            console.error(error.message);
+            process.exit(1);
+          });
+          NODE
