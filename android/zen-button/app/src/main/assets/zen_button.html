@@ -883,6 +883,67 @@
             *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
         }
 
+
+        /* Доработка по замечаниям: дуга вынесена наружу, рамки согласованы, кнопка неподвижна */
+        .zen-btn-wrapper {
+            flex: 0 0 auto;
+            position: relative;
+            transform: none !important;
+        }
+        #zen-button,
+        #zen-button:active,
+        #zen-button:focus,
+        #zen-button:focus-visible {
+            appearance: none;
+            -webkit-appearance: none;
+            transform: none !important;
+            translate: none !important;
+            margin: 0;
+            flex: 0 0 auto;
+            transition: box-shadow .12s ease, filter .12s ease;
+        }
+        #zen-button:active {
+            box-shadow: 0 0 0 5px rgba(199,161,76,.22),
+                        0 12px 30px rgba(20,116,76,.38),
+                        inset 0 0 24px rgba(236,207,127,.24);
+        }
+        .zen-caption-arc {
+            display: block;
+            flex: 0 0 auto;
+            width: clamp(250px, 72vw, 310px);
+            height: 58px;
+            margin: -3px 0 -2px;
+            overflow: visible;
+            pointer-events: none;
+            fill: #f4d987;
+            font-family: Georgia, serif;
+            font-size: 15px;
+            font-weight: 900;
+            letter-spacing: 1.05px;
+            paint-order: stroke;
+            stroke: rgba(54,35,8,.92);
+            stroke-width: 2px;
+            filter: drop-shadow(0 2px 3px rgba(0,0,0,.85));
+        }
+        .stats-bar,
+        .mantra-box {
+            border: 2px solid rgba(218,184,103,.78);
+            box-shadow: inset 0 0 25px rgba(196,153,59,.10),
+                        0 0 0 3px rgba(20,86,57,.34),
+                        0 10px 28px rgba(0,0,0,.22);
+            position: relative;
+        }
+        .stats-bar::before,
+        .mantra-box::before {
+            content: "";
+            position: absolute;
+            inset: 4px;
+            border: 1px solid rgba(218,184,103,.36);
+            border-radius: inherit;
+            pointer-events: none;
+        }
+        .stats-bar, .mantra-box { border-radius: 8px; }
+
     </style>
 </head>
 <body>
@@ -927,15 +988,12 @@
             <button id="zen-button" class="zen-btn" type="button" aria-label="Нажать кнопку дзена">
                 <img class="zen-robot-art" src="images/meditating-robot-gold-zen-circle.png" alt="Медитирующий робот Дзен-Похуй">
             </button>
-            <svg class="zen-curved-label" viewBox="0 0 300 300" aria-hidden="true">
-                <defs>
-                    <path id="zen-top-arc" d="M 34 154 A 116 116 0 0 1 266 154"></path>
-                    <path id="zen-bottom-arc" d="M 34 154 A 116 116 0 0 0 266 154"></path>
-                </defs>
-                <text><textPath href="#zen-top-arc" startOffset="50%" text-anchor="middle">ДЗЕН  •  ПОХУЙ</textPath></text>
-                <text class="bottom-arc"><textPath href="#zen-bottom-arc" startOffset="50%" text-anchor="middle">КНОПКА ДЗЕН-ПОХУИЗМА</textPath></text>
-            </svg>
         </div>
+
+<svg class="zen-caption-arc" viewBox="0 0 300 68" aria-hidden="true">
+            <defs><path id="zen-caption-path" d="M 12 7 A 138 56 0 0 0 288 7"></path></defs>
+            <text><textPath href="#zen-caption-path" startOffset="50%" text-anchor="middle">КНОПКА ДЗЕН-ПОХУИЗМА</textPath></text>
+        </svg>
 
         <div class="mantra-box">
             <p id="mantra-text" class="mantra-text">Нажми кнопку, чтобы отпустить всю эту суету.</p>
@@ -1326,19 +1384,19 @@
             resizeCanvas();
 
             function spawnParticles(x, y) {
-                const count = 18;
+                const count = 26;
                 for (let i = 0; i < count; i++) {
                     const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
-                    const speed = 1.2 + Math.random() * 2.8;
+                    const speed = 2.5 + Math.random() * 6.5;
                     particles.push({
                         x: x,
                         y: y,
                         vx: Math.cos(angle) * speed,
                         vy: Math.sin(angle) * speed,
-                        r: 1.4 + Math.random() * 2.2,
+                        r: 2.5 + Math.random() * 4,
                         color: COLORS[Math.floor(Math.random() * COLORS.length)],
                         alpha: 1,
-                        decay: 0.014 + Math.random() * 0.012
+                        decay: 0.02 + Math.random() * 0.018
                     });
                 }
             }
@@ -1349,7 +1407,7 @@
                     const p = particles[i];
                     p.x += p.vx;
                     p.y += p.vy;
-                    p.vy += 0.025;
+                    p.vy += 0.09;
                     p.alpha -= p.decay;
                     if (p.alpha <= 0) {
                         particles.splice(i, 1);
