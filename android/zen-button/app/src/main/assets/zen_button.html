@@ -639,6 +639,33 @@
         .del-btn { background:rgba(178,73,57,.15); border-color:rgba(211,115,81,.35); color:#f0b49b; }
         .phrase-item { background:rgba(255,255,255,.035); border-color:rgba(217,176,91,.16); }
 
+    
+        /* Emerald + gold visual pass */
+        :root { --bg:#04110d; --card:#0b2118; --border:rgba(226,190,91,.24); --text:#f8f3df; --muted:#a8b9a8; --pink:#d6a843; --purple:#0d8b61; --cyan:#f2c75c; --emerald:#19c783; }
+        body { background-image:radial-gradient(circle at 50% 18%,rgba(17,145,94,.28) 0%,transparent 58%),radial-gradient(circle at 50% 88%,rgba(218,166,55,.16) 0%,transparent 55%); }
+        .status-badge { color:#f0d98f; background:rgba(11,46,32,.72); border-color:rgba(218,180,82,.28); }
+        .refresh-btn { background:linear-gradient(135deg,rgba(13,111,75,.72),rgba(154,112,29,.48)); border-color:rgba(226,190,91,.55); color:#fff0bd; }
+        .title { background:linear-gradient(90deg,#f8df8a,#45d69a 52%,#f5c65c); -webkit-background-clip:text; background-clip:text; }
+        .stats-bar { background:rgba(7,34,24,.72); border-color:rgba(218,180,82,.24); }
+        .stat-value { color:#70e5ad; } .stat-value.pink { color:#f0cf72; }
+        .zen-btn-glow { background:conic-gradient(from 0deg,#0a9b69,#e9bd50,#16bd7b,#0a9b69); filter:blur(28px); opacity:.52; }
+        .zen-btn { width:clamp(220px,62vw,270px); height:clamp(220px,62vw,270px); padding:0; overflow:hidden; border:2px solid rgba(238,199,91,.82); background:#061a12; box-shadow:0 13px 0 #03100b,0 24px 48px rgba(0,0,0,.78),inset 0 0 24px rgba(238,199,91,.18),0 0 28px rgba(16,174,112,.22); }
+        .zen-btn:active { box-shadow:0 4px 0 #03100b,0 10px 26px rgba(15,167,108,.38),inset 0 0 22px rgba(238,199,91,.22); }
+        .zen-art { display:block; width:100%; height:100%; object-fit:cover; border-radius:50%; }
+        .zen-btn-ring { border-color:rgba(239,202,105,.5); }
+        .mantra-box { background:linear-gradient(145deg,rgba(9,54,36,.72),rgba(30,39,20,.62)); border-color:rgba(225,186,83,.34); box-shadow:inset 0 0 24px rgba(20,161,101,.10),0 8px 26px rgba(0,0,0,.18); }
+        .mantra-text { color:#fff8e5; text-shadow:0 2px 12px rgba(15,151,94,.32); }
+        .ctrl-btn { background:linear-gradient(145deg,rgba(12,67,45,.88),rgba(36,48,27,.82)); border-color:rgba(221,185,88,.3); color:#fff0c4; }
+        .ctrl-btn:active { background:rgba(19,105,69,.9); } .ctrl-btn.icon-only { color:#f0cb68; }
+        .tip-text { color:#a9bcae; } .tip-text strong { color:#f0cf72; }
+        .toast { background:rgba(5,34,23,.97); border-color:rgba(42,197,132,.6); color:#aaf2ce; }
+        .modal-sheet { background:linear-gradient(160deg,#0d2b1e,#091b14 72%); border-color:rgba(224,186,84,.42); box-shadow:0 -10px 40px rgba(0,0,0,.82),inset 0 0 30px rgba(17,132,83,.08); }
+        .modal-title { color:#f4d987; } .close-btn { background:rgba(220,183,83,.13); color:#f4dfaa; }
+        .phrase-input { background:rgba(1,16,10,.72); border-color:rgba(220,183,83,.3); color:#fff8e5; }
+        .phrase-input:focus { border-color:#31c98a; } .add-btn { background:linear-gradient(135deg,#08784f,#c18e2e); color:#fff8df; }
+        .phrase-item { background:rgba(19,76,51,.42); border-color:rgba(220,183,83,.2); color:#f5edda; }
+        .del-btn { background:rgba(153,108,30,.18); border-color:rgba(220,183,83,.4); color:#f0d58d; } .empty-list { color:#9eaf9f; }
+
     </style>
 </head>
 <body>
@@ -680,7 +707,7 @@
         <div class="zen-btn-wrapper">
             <div class="zen-btn-glow"></div>
             <button id="zen-button" class="zen-btn" type="button" aria-label="Нажать кнопку дзена">
-                <img class="zen-art" src="https://raw.githubusercontent.com/almoskalets-dev/ai-common-room/main/GitHub_export/file_000000000ff482108debdad6ad620604.png" alt="Серебристый медитирующий робот «Дзен / Похуй»" decoding="async" fetchpriority="high">
+                <img class="zen-art" src="zen-button-art.png" alt="Серебристый медитирующий робот «Дзен / Похуй»" decoding="async" fetchpriority="high">
             </button>
         </div>
 
