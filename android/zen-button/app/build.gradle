@@ -12,3 +12,18 @@ android {
         versionName '1.1'
     }
 }
+
+// Use the original monk artwork as the Android launcher icon.
+// Keep the source PNG in assets; generate the mipmap resource during the build.
+def generatedLauncherRes = layout.buildDirectory.dir('generated/res/launcherIcon')
+
+tasks.register('generateLauncherIcon', Copy) {
+    from('src/main/assets/images/monk-robot-glowing-zen-circle.png')
+    into(generatedLauncherRes.map { it.dir('mipmap-xxxhdpi') })
+    rename { 'ic_launcher_art.png' }
+}
+
+android.sourceSets.main.res.srcDir(generatedLauncherRes)
+tasks.named('preBuild').configure {
+    dependsOn(tasks.named('generateLauncherIcon'))
+}
