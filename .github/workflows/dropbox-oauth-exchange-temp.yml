@@ -78,23 +78,50 @@ jobs:
               sodium.from_base64(publicKey.key, sodium.base64_variants.ORIGINAL)
             );
 
-            const saveResponse = await fetch(
-              'https://api.github.com/repos/almoskalets-dev/ai-common-room/actions/secrets/DROPBOX_REFRESH_TOKEN',
-              {
-                method: 'PUT',
-                headers: { ...headers, 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  encrypted_value: sodium.to_base64(encrypted, sodium.base64_variants.ORIGINAL),
-                  key_id: publicKey.key_id
-                })
-              }
-            );
+            const encryptedValue = sodium.to_base64(encrypted, sodium.base64_variants.ORIGINAL);
+            const secretNames = ['DROPBOX_REFRESH_TOKEN', 'DROPBOX_REFRESH_TOKEN_BACKUP'];
+            const failures = [];
 
-            if (!saveResponse.ok) {
-              throw new Error('GitHub could not save DROPBOX_REFRESH_TOKEN (HTTP ' + saveResponse.status + '). Check GH_SECRETS_TOKEN permissions.');
+            for (const secretName of secretNames) {
+              let saved = false;
+              let lastStatus = 0;
+
+              for (let attempt = 1; attempt <= 3; attempt++) {
+                const saveResponse = await fetch(
+                  'https://api.github.com/repos/almoskalets-dev/ai-common-room/actions/secrets/' + secretName,
+                  {
+                    method: 'PUT',
+                    headers: { ...headers, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      encrypted_value: encryptedValue,
+                      key_id: publicKey.key_id
+                    })
+                  }
+                );
+
+                if (saveResponse.ok) {
+                  saved = true;
+                  break;
+                }
+
+                lastStatus = saveResponse.status;
+                if (attempt < 3) {
+                  await new Promise(resolve => setTimeout(resolve, attempt * 2000));
+                }
+              }
+
+              if (saved) {
+                console.log('Saved repository secret: ' + secretName);
+              } else {
+                failures.push(secretName + ' (HTTP ' + lastStatus + ')');
+              }
             }
 
-            console.log('Success: DROPBOX_REFRESH_TOKEN is now saved in GitHub repository secrets. The token was not printed or uploaded as an artifact.');
+            if (failures.length) {
+              throw new Error('Could not save all refresh-token copies: ' + failures.join(', ') + '. No token value was printed. Re-authorize Dropbox to obtain a fresh code before retrying if necessary.');
+            }
+
+            console.log('Success: both DROPBOX_REFRESH_TOKEN and DROPBOX_REFRESH_TOKEN_BACKUP were saved as repository secrets. The token was not printed or uploaded as an artifact.');
           })().catch(error => {
             console.error(error.message);
             process.exit(1);
