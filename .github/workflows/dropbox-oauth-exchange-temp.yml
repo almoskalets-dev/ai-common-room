@@ -2,6 +2,11 @@ name: Dropbox OAuth exchange (temporary)
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - temp/dropbox-oauth-exchange
+    paths:
+      - .github/workflows/dropbox-oauth-exchange-trigger.txt
 
 permissions:
   contents: read
